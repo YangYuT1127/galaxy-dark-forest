@@ -79,6 +79,24 @@ body.playing .goal{display:flex}
 @keyframes readyPulse{0%,100%{box-shadow:0 0 0 rgba(242,205,123,0)}50%{box-shadow:0 0 20px rgba(242,205,123,.38)}}
 
 /* ===== 日志 ===== */
+#intro .quote.sub2{font-size:10.5px;line-height:1.9;color:#6d829c;margin-top:10px;letter-spacing:.08em}
+#brPick{position:fixed;inset:0;z-index:38;display:none;align-items:center;justify-content:center;
+  padding:20px;background:rgba(4,7,14,.74);backdrop-filter:blur(7px)}
+#brPick.show{display:flex}
+#brPick .bpin{width:min(660px,100%);text-align:center}
+#brPick .bph{font-size:12.5px;letter-spacing:.28em;color:#8fa3bd}
+#brPick .bph b{color:#f2cd7b;font-size:18px;letter-spacing:0;margin:0 5px}
+#brPick .bpdesc{font-size:10.5px;letter-spacing:.1em;color:#6d829c;margin:10px 0 16px}
+#brPick .bprow{display:flex;gap:9px}
+#brPick .bpc{flex:1;padding:15px 10px 12px;border-radius:16px;border:1px solid rgba(255,255,255,.09);
+  background:linear-gradient(180deg,rgba(27,40,63,.97),rgba(9,14,24,.98));cursor:pointer;
+  transition:transform .18s,border-color .18s,box-shadow .18s}
+#brPick .bpc:hover,#brPick .bpc:active{transform:translateY(-4px);border-color:rgba(242,205,123,.5);
+  box-shadow:0 12px 30px rgba(0,0,0,.5),0 0 22px rgba(242,205,123,.13)}
+#brPick .bpn{font-size:15px;font-family:"FangSong","STFangsong",serif;letter-spacing:.1em}
+#brPick .bpd{font-size:10.5px;line-height:1.62;color:#9db0c8;margin-top:9px}
+#brPick .bpown{font-size:9px;color:#66788f;margin-top:7px;letter-spacing:.1em}
+@media (max-width:420px){#brPick .bprow{gap:6px}#brPick .bpc{padding:12px 7px 10px}#brPick .bpn{font-size:13.5px}#brPick .bpd{font-size:9.5px}}
 .rulefoot{margin:14px 0 6px;display:flex;justify-content:center}
 .rulelog{height:32px;padding:0 16px;border-radius:99px;border:1px solid rgba(242,205,123,.45);
   background:rgba(242,205,123,.12);color:#f2cd7b;font-size:11.5px;letter-spacing:.06em;cursor:pointer}
@@ -400,6 +418,12 @@ body.playing .legend{display:none}
   <div id="ruleBody"></div>
 </div></div>
 
+<div id="brPick"><div class="bpin">
+  <div class="bph">文明进化 · <b id="bpLv">Ⅱ</b> 级</div>
+  <div class="bpdesc">选一条路走下去，这一局你会越长越像它</div>
+  <div class="bprow" id="bpRow"></div>
+</div></div>
+
 <div id="tut" data-arrow="up"><div class="bub">
   <div class="dots" id="tutDots"></div>
   <p id="tutText">—</p>
@@ -432,6 +456,7 @@ body.playing .legend{display:none}
   <h1 class="ttl">黑暗森林</h1>
   <div class="sub">GALAXY · CAMPAIGN</div>
   <p class="quote">宇宙是一座黑暗森林，每个文明都是带枪的猎人。<br>你唯一的选择，是<em>先开枪</em>。</p>
+  <p class="quote sub2">92 个星系 · 82 个文明 · 一次先开枪的机会<br>他们会结盟，会学你的打法，会在你变响的那天一起转过来。</p>
   <div class="picklab">选择你的文明<span class="swhint">左右滑动 ›</span></div>
   <div class="picksWrap" id="picksWrap"><div class="picks" id="picks"></div></div>
   <div class="picklab diffLab">难度<span class="swhint">影响初始资源与敌方侵略性</span></div>
@@ -489,9 +514,58 @@ const LV_UNLOCK={
   3:'升到 Ⅳ 级解锁：人造奇点 · 真空衰变',
   4:'升到 Ⅴ 级：歌者的门槛，全谱武器开放'
 };
+/* ================= 文明分支：每次升级三选一，把自己长成一种打法 ================= */
+const BRANCHES={
+  iron:{n:'铁壁', d:'全境掩体上限 +18%，每回合多修 3 点', c:'#7fd2ff'},
+  swarm:{n:'蜂群', d:'殖民成本 −25%，每块殖民地多产 1 底数', c:'#f2cd7b'},
+  echo:{n:'回声', d:'一切暴露增长 −18%', c:'#9fe6b0'},
+  dark:{n:'暗面', d:'诱饵效果 +40%', c:'#b79bff'},
+  hunter:{n:'猎手', d:'武器成本 −15%，但暴露每回合只衰减一半', c:'#ff9f86'},
+  lore:{n:'学者', d:'科研成本 −25%，阶段奖励 +20%', c:'#c8d8e8'}
+};
+function bm(k){ return (S.branch||[]).filter(x=>x===k).length; }
+let bpList=[];
+function branchOffer(){
+  if(S.phase!=='play') return;
+  const pool=['iron','swarm','echo','dark','hunter','lore'];
+  const open=pool.filter(k=>bm(k)<2);
+  const src=(open.length>=3?open:pool).slice();
+  bpList=[];
+  while(bpList.length<3&&src.length) bpList.push(src.splice(Math.floor(Math.random()*src.length),1)[0]);
+  const kb=bpList[0]||'iron';
+  if(TUTON){                      // 教学期间不打断，替你挑一个并说明
+    S.branch.push(kb);
+    addLog('文明进化 · '+BRANCHES[kb].n+'：'+BRANCHES[kb].d+'（教学结束后每次升级都让你自己选）','gold');
+    toast('文明进化 · '+BRANCHES[kb].n,'gold');
+    return;
+  }
+  document.getElementById('bpLv').textContent=ROMAN[S.level-1]||'Ⅱ';
+  document.getElementById('bpRow').innerHTML=bpList.map(k=>{
+    const b=BRANCHES[k];
+    return '<button class="bpc" data-k="'+k+'">'
+      +'<div class="bpn" style="color:'+b.c+'">'+b.n+'</div>'
+      +'<div class="bpd">'+b.d+'</div>'
+      +(bm(k)?'<div class="bpown">已选 '+bm(k)+' 次</div>':'')+'</button>';
+  }).join('');
+  document.querySelectorAll('#bpRow .bpc').forEach(el=>el.onclick=()=>takeBranch(el.dataset.k));
+  document.getElementById('brPick').classList.add('show');
+}
+function takeBranch(k){
+  if(!BRANCHES[k]) return;
+  S.branch.push(k);
+  document.getElementById('brPick').classList.remove('show');
+  addLog('文明进化 · 你选择了「'+BRANCHES[k].n+'」：'+BRANCHES[k].d,'gold');
+  toast('文明进化 · '+BRANCHES[k].n,'gold');
+  spawnParticles(S.stars[S.homeId].x,S.stars[S.homeId].y,S.stars[S.homeId].z,16,'242,205,123');
+  renderHUD(); if(S.selected) renderSheet();
+}
 function lvBoost(){ return 1+0.14*((S.level||1)-1); }
 function lvFortCap(){ return 300+45*((S.level||1)-1); }
-function fortCapOf(t){ return (S.homeId!=null&&t.id===S.homeId)? lvFortCap() : 28+((t.level||1)*12); }
+function fortCapOf(t){
+  let base=(S.homeId!=null&&t.id===S.homeId)? lvFortCap() : 28+((t.level||1)*12);
+  if(t.owner==='me') base*=(1+0.18*bm('iron'));
+  return Math.round(base);
+}
 function researchProgress(){
   if((S.level||1)>=5) return 100;
   const rc=researchCost();
@@ -610,7 +684,9 @@ const S={
   singer:0, singerArmed:false, singerTarget:null,
   kills:0, turnKills:0,
   quest:null, questBase:{}, colCount:0, reconCount:0, threatIds:null,
-  seed:(Date.now()%900000)+1, echo:false, daily:false
+  seed:(Date.now()%900000)+1, echo:false, daily:false,
+  branch:[], heat:0, parl:null, counters:{}, singerSeen:0, silence:0,
+  style:{flare:0,decoy:0,dark:0,col:0}
 };
 const DIFFS=[
   {n:'简单', tip:'资源宽裕 · 文明迟缓', m:300,e:240, inc:1.32, grow:0.55, atk:0.50, exp:0.62, sAt:90, sClear:56, col:3, cap:4, foilMax:2},
@@ -682,7 +758,11 @@ const ACHS={
   ruin3:{n:'废墟收集者',d:'殖民三座废墟'},
   silent_win:{n:'静默胜利',d:'全程暴露不超过 40 并活到最后'},
   winner:{n:'银河归于一',d:'赢得任意一局'},
-  atlas:{n:'银河测绘师',d:'图鉴收录 40 个星系'}
+  atlas:{n:'银河测绘师',d:'图鉴收录 40 个星系'},
+  parl:{n:'拆桌人',d:'杀掉猎人议会的盟主，让它解散'},
+  silence:{n:'静默协议',d:'让全银河的文明互相开战'},
+  evolve:{n:'进化三选一',d:'在文明分支里走过三级'},
+  hunterkill:{n:'猎手终结者',d:'在联合围剿里活过 3 轮'}
 };
 function achieve(id){
   if(!ACHS[id]) return;
@@ -893,7 +973,8 @@ function ownedStars(){return S.stars.filter(s=>s.owner==='me'&&(s.state==='alive
 function income(){
   let m=0,e=0;
   ownedStars().forEach(s=>{
-    const base=s.id===S.homeId?3:(s.vassal?0.5:1);   // 母星 3 · 殖民地 1 · 附庸只交一半税
+    let base=s.id===S.homeId?3:(s.vassal?0.5:1);   // 母星 3 · 殖民地 1 · 附庸只交一半税
+    if(s.id!==S.homeId&&!s.vassal) base+=1*bm('swarm');
     let mm=6+base*2.4, ee=5+base*2.0;
     if(s.state==='dark'){ mm*=0.5; ee*=0.5; }        // 黑域：藏起来的代价是产率
     m+=mm; e+=ee;
@@ -905,13 +986,13 @@ function nextTurn(){
   S.turn++;
   const inc=income();
   S.matter+=inc.m; S.energy+=inc.e;
-  S.exposure=Math.max(0,S.exposure-1);
+  S.exposure=Math.max(0,S.exposure-(bm('hunter')?0.5:1));
 
   // 冷却
   for(const k in S.cd){ if(S.cd[k]>0) S.cd[k]--; }
 
   // 你的星系自动修复掩体；被攻击过的星系要缓一回合才修
-  let rep=8+((S.trait&&S.trait.k==='fort')?6:0);
+  let rep=8+((S.trait&&S.trait.k==='fort')?6:0)+3*bm('iron');
   if(S.restTurns>0){ rep+=6; S.restTurns--; }
   ownedStars().forEach(t=>{
     if((t.hitTurn||-99) >= S.turn-1) return;          // 上回合挨过打，这回合修不动
@@ -923,7 +1004,15 @@ function nextTurn(){
   // 二维化扩散
   spreadFlatten();
 
+  // 星域烈度：越往后，所有文明越不耐烦
+  if(S.turn>0&&S.turn%8===0){
+    S.heat=Math.min(6,(S.heat||0)+1);
+    addLog('星域烈度升至 '+S.heat+' 级 · 所有文明的等级上限与出手频率都在提高。','warn');
+    toast('星域烈度 '+S.heat+' · 银河开始不耐心了','warn');
+  }
+
   // AI
+  parlTick();
   aiTurn();
   // 银河事件（每 3 个纪元掷一次）
   if(S.turn>=2 && S.turn%3===0 && Math.random()<0.68) galaxyEvent();
@@ -978,14 +1067,14 @@ const TEMPER_DESC=['疯狂抢占，见星就殖民','见活物就开火','不惹
 /* 以 a 为中心，取 N 跳内的活星系（AI 的“已知宇宙”） */
 function aiNeighbors(a,hops){
   const seen={}; seen[a.id]=1;
-  let front=[a.id], out=[];
+  let front=[a.id];
+  const ids=[];
   for(let h=0;h<(hops||2);h++){
     const nx=[];
-    front.forEach(i=>(S.adj[i]||[]).forEach(j=>{ if(!seen[j]){ seen[j]=1; nx.push(j); } }));
+    front.forEach(i=>(S.adj[i]||[]).forEach(j=>{ if(!seen[j]){ seen[j]=1; nx.push(j); ids.push(j); } }));
     front=nx;
-    front.forEach(j=>{ const st=S.stars[j]; if(st.state==='alive'&&st.id!==a.id) out.push(st); });
   }
-  return out;
+  return ids.map(i=>S.stars[i]).filter(st=>st&&st.state==='alive'&&st.id!==a.id);
 }
 
 /* AI 发起一次攻击：可以是舰队、也可以是二向箔 */
@@ -1000,7 +1089,7 @@ function raidAI(a,t,cfg){
   if(!t||t.state!=='alive') return;
   const isMine=t.owner==='me';
   // Ⅳ 级文明偶尔直接掷二向箔
-  if(a.level>=4 && (S.foilUsed||0)<(cfg.foilMax||4) && Math.random()<0.13*cfg.atk){
+  if(a.level>=4 && S.turn>12 && (S.foilUsed||0)<(cfg.foilMax||4) && Math.random()<0.09*cfg.atk){
     S.foilUsed=(S.foilUsed||0)+1;
     flattenStar(t,true);
     spawnParticles(t.x,t.y,t.z,16,'200,210,230');
@@ -1049,7 +1138,11 @@ function aiAct(a,ctx){
   // 新手保护：简单/一般的前 6 个纪元，AI 不会直接咬你的母星
   const shield=(S.diff<=1&&S.turn<6);
   const playerNear=near.filter(s=>s.owner==='me'&&!(shield&&s.id===S.homeId));
-  const othersNear=near.filter(s=>s.owner!=='me');
+  const othersNear=near.filter(s=>{
+    if(s.owner==='me') return false;
+    if(a.parl&&s.parl&&S.parl&&s.id!==S.parl.chief) return false;   // 议会成员之间停火
+    return true;
+  });
 
   let tgt=null;
   if(cursed.length&&Math.random()<0.82) tgt=pick(cursed);
@@ -1095,7 +1188,9 @@ function aiTurn(){
   others.forEach(s=>{
     s.pop+=rndi(1,3);
     const rate=Math.min(0.94,0.44*cfg.grow)*(s.temper===3?1.35:1)*(s.temper===2?0.75:1);
-    if(s.pop>s.level*90+55 && s.level<cfg.cap && Math.random()<rate){
+    const capNow=Math.min(5,cfg.cap+(S.heat||0)+(s.parl?1:0));
+    s.defCap=(1+(s.counterFort?0.28:0));
+    if(s.pop>s.level*90+55 && s.level<capNow && Math.random()<rate){
       s.level++; s.defense+=12;
       s.hue=s.level===2?176:s.level===3?32:s.level===4?8:s.hue;
       if(s.level>=3&&Math.random()<0.3) addLog(`${s.name} 的${s.civ}升至 ${LV_NAME[s.level]} 级，开始向星系外投射力量。`,'cool');
@@ -1103,12 +1198,106 @@ function aiTurn(){
   });
 
   // 行动（按难度决定多少文明动起来）
-  const chance=clamp(0.26*cfg.grow,0.10,0.8)*(S.quiet?0.35:1);
+  const chance=clamp(0.26*cfg.grow,0.10,0.8)*(S.quiet?0.35:1)*(1+0.06*(S.heat||0))
+    *(S.parl&&S.parl.cd===3?0.55:1);
   others.forEach(a=>{ if(a.state==='alive'&&Math.random()<chance) aiAct(a,{cfg}); });
 
   // 仇恨随时间淡忘
   others.forEach(a=>{ if(a.grudge>0) a.grudge*=0.90; });
   if(S.quiet) S.quiet=0;
+}
+
+/* ================= AI 会学着打你：同一招用多了，就不灵了 ================= */
+function styleAdd(k){
+  S.style=S.style||{}; S.style[k]=(S.style[k]||0)+1;
+  const c=S.counters=S.counters||{};
+  const v=S.style[k];
+  if(k==='flare'&&v>=3&&!c.fort){ c.fort=1; counterMsg('fort'); }
+  else if(k==='decoy'&&v>=3&&!c.decoy){ c.decoy=1; counterMsg('decoy'); }
+  else if(k==='dark'&&v>=2&&!c.dark){ c.dark=1; counterMsg('dark'); }
+  else if(k==='col'&&v>=4&&!c.scorch){ c.scorch=1; counterMsg('scorch'); }
+}
+function counterMsg(k){
+  if(k==='fort'){
+    let cnt=0;
+    S.stars.forEach(a=>{ if(a.civ&&a.owner!=='me'&&a.state==='alive'){ a.defense=Math.round(a.defense*1.3)+8; a.counterFort=1; cnt++; } });
+    addLog('银河电报 · 你的耀斑被研究了：'+cnt+' 个文明开始在恒星背面预置掩体，同样的打击只能打得更浅。','warn');
+    toast('他们学会了你的耀斑','warn');
+  }else if(k==='decoy'){
+    S.decoyWear=1;
+    addLog('银河电报 · 你的诱饵进了对方的噪声模型。同样的假坐标，效果会一次比一次差。','warn');
+    toast('诱饵开始失效','warn');
+  }else if(k==='dark'){
+    S.probe=1;
+    addLog('银河电报 · 有人在你的黑域边界外投放曲率探针。躲进去，未必还等于消失。','warn');
+    toast('黑域不再绝对安全','warn');
+  }else if(k==='scorch'){
+    const empty=S.stars.filter(x=>!x.civ&&!x.owner&&!x.ruin&&x.state==='alive');
+    if(empty.length){
+      const t=pick(empty);
+      t.state='molten'; t.defense=0; t.pop=0; t.level=0;
+      spawnParticles(t.x,t.y,t.z,20,'255,150,110');
+      addLog('猎手开始焦土：'+t.name+' 在你抵达之前被烧成一片玻璃。留给你的空地正在变少。','warn');
+      toast('猎手焦土 · '+t.name+' 已不可殖民','warn');
+    }
+  }
+  renderHUD();
+}
+
+/* ================= 猎人议会：你太响，他们就会坐下来谈你 ================= */
+function parlMembers(){
+  if(!S.parl) return [];
+  return (S.parl.members||[]).map(i=>S.stars[i]).filter(x=>x&&x.state==='alive'&&x.owner!=='me');
+}
+function parlTick(){
+  const cfg=diffCfg();
+  // 解散：盟主消失，桌子就散了
+  if(S.parl){
+    const chief=S.stars[S.parl.chief];
+    if(!chief||chief.state!=='alive'||chief.owner==='me'){
+      const mem=parlMembers();
+      mem.forEach(m=>{ m.parl=0; m.grudge=Math.min(26,(m.grudge||0)+6); });
+      addLog('猎人议会的盟主消失了。剩下的人互相看了一眼，各自散回自己的黑暗里——但他们记得你会杀盟主。','gold');
+      toast('猎人议会解散','gold');
+      achieve('parl');
+      S.parl=null;
+    }
+  }
+  // 成立
+  if(!S.parl){
+    const alive=S.stars.filter(a=>a.civ&&a.owner!=='me'&&a.state==='alive');
+    const L=expoLines();
+    if(alive.length>=3&&((S.exposure>=L.warn)||S.kills>=3||S.turn>=26)){
+      const mem=alive.slice().sort((a,b)=>(b.grudge||0)-(a.grudge||0)).slice(0,3);
+      mem.forEach(m=>{ m.parl=1; m.defense=Math.round(m.defense*1.2)+6; });
+      S.parl={chief:mem[0].id, members:mem.map(m=>m.id), cd:2};
+      addLog('猎人议会成立：'+mem.map(m=>rootCiv(m.civ)).join(' · ')+' 把同一张星图摊在桌上。'
+        +'从此每 3 个纪元有一次联合围剿——杀掉盟主 '+rootCiv(mem[0].civ)+'，这张桌子就散了。','warn');
+      toast('猎人议会成立 · 3 个文明联手','warn');
+      S.threatCount=(S.threatCount||0)+mem.length;
+    }
+  }
+  // 联合围剿
+  if(S.parl){
+    S.parl.cd=(S.parl.cd||0)-1;
+    if(S.parl.cd<=0){
+      S.parl.cd=3;
+      const mem=parlMembers();
+      const mine=ownedStars().slice().sort((a,b)=>(a.defense||0)-(b.defense||0));
+      if(!mem.length||!mine.length) return;
+      let hits=0;
+      mem.forEach(a=>{
+        const t=mine[Math.min(hits,mine.length-1)];
+        if(!t) return;
+        raidAI(a,t,cfg);
+        hits++;
+      });
+      if(hits){
+        addLog('联合围剿：'+hits+' 支舰队按同一份坐标同时压上来，你的掩体在同一秒被削了 '+hits+' 次。','warn');
+        toast('联合围剿 · '+hits+' 个方向同时挨打','warn');
+      }
+    }
+  }
 }
 
 /* ================= 银河事件：每几回合掷一次，让每局都不一样 ================= */
@@ -1181,6 +1370,7 @@ function singerPickTarget(){
   return mine.slice().sort((a,b)=>(b.pop||0)-(a.pop||0))[0];
 }
 function singerStandDown(msg){
+  S.singerSeen=(S.singerSeen||0)+1;
   S.singerArmed=false; S.singer=0; S.singerTarget=null;
   addLog(msg||'你把所有灯火熄灭，坐标重新沉入噪声。歌声远去了。','gold');
   toast('歌者失去了你的坐标','gold');
@@ -1189,10 +1379,13 @@ function singerStandDown(msg){
 function singerTick(){
   const cfg=diffCfg();
   if(!S.singerArmed && S.exposure>=cfg.sAt){
-    S.singerArmed=true; S.singer=7; S.singerTarget=singerPickTarget();
-    addLog('深空传来一段没有语义的电磁波。某种东西，已经把你的坐标写进了它的清单。','warn');
+    const seen=S.singerSeen||0;
+    S.singer=Math.max(3,7-2*seen);
+    S.singerArmed=true; S.singerTarget=singerPickTarget();
+    addLog(seen?'它记得你。这一次，歌声比上一轮更近——第 '+S.singer+' 个纪元就会抵达。'
+      :'深空传来一段没有语义的电磁波。某种东西，已经把你的坐标写进了它的清单。','warn');
     if(S.singerTarget){
-      addLog('巡猎锁定 '+S.singerTarget.name+' · 7 个纪元。三条活路：把暴露压到 '+cfg.sClear+' 以下、用引力波诱饵掺入噪声、或把那颗星封进黑域。','warn');
+      addLog('巡猎锁定 '+S.singerTarget.name+' · '+S.singer+' 个纪元。三条活路：把暴露压到 '+cfg.sClear+' 以下、用引力波诱饵掺入噪声、或把那颗星封进黑域。','warn');
     }
     toast('歌者文明 已在注视你','warn');
     return;
@@ -1200,7 +1393,12 @@ function singerTick(){
   if(!S.singerArmed) return;
 
   // 目标已经藏起来或不再属于你：重新选择，或干脆收手
-  if(!S.singerTarget || S.singerTarget.state!=='alive' || S.singerTarget.owner!=='me'){
+  let probed=false;
+  if(S.probe&&S.singerTarget&&S.singerTarget.state==='dark'&&S.singerTarget.owner==='me'&&Math.random()<0.5){
+    probed=true;
+    addLog('歌者的曲率探针穿过 '+S.singerTarget.name+' 的光速墙。黑域在这一刻只是一层更厚的雾。','warn');
+  }
+  if(!probed && (!S.singerTarget || S.singerTarget.state!=='alive' || S.singerTarget.owner!=='me')){
     const prev=S.singerTarget;
     S.singerTarget=singerPickTarget();
     if(!S.singerTarget){ singerStandDown('歌者扫过一片空荡的星域，什么也没找到。它走了。'); return; }
@@ -2060,7 +2258,7 @@ function drawOneStar(s){
   const showLabel=S.phase==='play'&&(isHome||mine||selHere||(known&&notable)||cam.zoom>=1.0);
   if(showLabel){
     labelQueue.push({s,x:x,y:y+r+rr+9,mine:mine,known:known,home:isHome,
-      t:isHome?(s.name+' · 你的文明'):s.name,
+      t:(s.parl&&!isHome?'◈ ':'')+(isHome?(s.name+' · 你的文明'):s.name),
       pri:isHome?0:(selHere?1:(mine?2:(known?10-s.level:24)))});
   }
 }
@@ -2293,8 +2491,12 @@ function loop(ts){
 
   // 回合
   if(S.phase==='play'&&!S.paused){
-    S.timer+=dt;
-    if(S.timer>=TURN_SEC){ S.timer=0; nextTurn(); }
+    const pausedByPick=document.getElementById('brPick').classList.contains('show');
+    if(pausedByPick) S.timer=0;
+    else{
+      S.timer+=dt;
+      if(S.timer>=TURN_SEC){ S.timer=0; nextTurn(); }
+    }
   }
   const tb=document.getElementById('tickBar');
   tb.style.transform='scaleX('+clamp(1-S.timer/TURN_SEC,0,1).toFixed(3)+')';
@@ -2441,11 +2643,14 @@ const WEAPONS={
   hole:{name:'人造奇点',cost:{m:190,e:130},cd:6,desc:'M 190 E 130 · 需 Ⅳ'},
   vacc:{name:'真空衰变',cost:{m:260,e:200},cd:7,desc:'M 260 E 200 · 需 Ⅳ'},
   curse:{name:'咒语 · 广播坐标',cost:{m:60,e:120},cd:6,desc:'M 60 E 120 · 需 Ⅲ'},
-  truce:{name:'绥靖 · 沉默协议',cost:{m:100,e:80},cd:5,desc:'M 100 E 80 · 需 Ⅱ'}
+  truce:{name:'绥靖 · 沉默协议',cost:{m:100,e:80},cd:5,desc:'M 100 E 80 · 需 Ⅱ'},
+  sell:{name:'递送坐标',cost:{e:45},cd:3,desc:'E 45 · 把它的坐标卖给别人'},
+  silence:{name:'静默协议',cost:{m:120,e:140},cd:10,desc:'M 120 E 140 · 需控制 40%'}
 };
 
 function expUp(x){
   if(x>0&&S.trait&&S.trait.k==='stealth') x*=0.6;
+  if(x>0&&bm('echo')) x*=Math.max(0.4,1-0.18*bm('echo'));
   S.exposure=clamp(S.exposure+x*diffCfg().exp,0,100);
   if(S.exposure>(S.maxExpo||0)) S.maxExpo=S.exposure;
 }
@@ -2480,7 +2685,7 @@ function questProg(){
 }
 function questMul(){ return [1.25,1.0,0.85,0.70][S.diff==null?1:S.diff]; }
 function questReward(q){
-  const k=questMul(), rw=(q&&q.rw)||{};
+  const k=questMul()*(1+0.2*bm('lore')), rw=(q&&q.rw)||{};
   return {m:Math.round((rw.m||0)*k), e:Math.round((rw.e||0)*k)};
 }
 function questTick(){
@@ -2516,7 +2721,7 @@ function threatScan(){
   S.stars.forEach(a=>{
     if(!a.civ||a.owner==='me'||a.state!=='alive'||a.truce>0) return;
     const g=a.grudge||0;
-    const hot=(g>=5)||(exp>=66)||(a.temper===1&&g>=1)||(exp>=52&&g>=2)||((a.level||1)>=S.level&&g>=3);
+    const hot=(g>=5)||(exp>=66)||(a.temper===1&&g>=1)||(exp>=52&&g>=2)||((a.level||1)>=S.level&&g>=3)||!!a.parl;
     if(!hot) return;
     if(aiNeighbors(a,2).some(t=>t.owner==='me')) list.push(a);
   });
@@ -2619,9 +2824,12 @@ function renderSheet(){
     gSelf.push(mkAct('colonize','殖民 '+s.name,{m:c},1,'gold',S.matter<c||S.cd.colonize>0));
   }
   if(alive&&s.owner==='me'){
-    if(S.level<5){
-    }
     gSelf.push(mkAct('fortify','加固掩体',WEAPONS.fortify.cost,1,'',!canPay(WEAPONS.fortify.cost)||S.cd.fortify>0));
+    const ctlP=ownedStars().length, needCtl=Math.ceil(S.stars.length*0.4);
+    if(ctlP>=needCtl){
+      gSelf.push(mkAct('silence','静默协议 · 让全银河互咬',WEAPONS.silence.cost,10,'danger',
+        !canPay(WEAPONS.silence.cost)||S.cd.silence>0,3));
+    }
     if(s.state==='dark') gSelf.push(mkAct('unveil','解除黑域',{},2,'',S.cd.unveil>2));
   }
   if(s.known&&(s.state==='alive'||s.state==='dark')){
@@ -2644,6 +2852,7 @@ function renderSheet(){
     if(s.civ){
       cc=K('curse'); gTac.push(mkAct('curse','咒语 · 广播坐标',cc[0],6,'danger',cc[1]||S.cd.curse>0||S.level<3,3));
       cc=K('truce'); gTac.push(mkAct('truce','绥靖 · 沉默协议',cc[0],5,'gold',cc[1]||S.cd.truce>0||S.level<2,2));
+      gTac.push(mkAct('sell','递送坐标 · 卖给更强的文明',{e:45},3,'',S.energy<45||S.cd.sell>0,2));
     }
   }
 
@@ -2671,6 +2880,7 @@ function traitOf(civ){
 }
 function colonizeCost(d,ly,st){
   let c=46+(d-1)*16+Math.round((ly||0)*0.7);
+  if(bm('swarm')) c=Math.round(c*(1-0.25*bm('swarm')));
   if(S.trait&&S.trait.k==='expand') c=Math.round(c*0.75);
   if(S.gate>0) c=Math.round(c*0.6);
   if(st&&st.sophonMark>0) c=Math.round(c*0.65);   // 智子锁死之后，接管几乎不需要谈判
@@ -2681,7 +2891,7 @@ function colonizeCost(d,ly,st){
 const DIST_KEYS={flare:1,photon:1,foil:1,hole:1,vacc:1,sophon:1,stamp:1,black:1,curse:1,truce:1};
 /* 每件手段会把你的坐标放大多少：小武器不该和重武器一个价 */
 const SAFE_KEYS={foil:1,hole:1,vacc:1,curse:1};
-const EXPOS={flare:6,photon:9,foil:17,hole:24,vacc:30,sophon:3,stamp:6,black:-8,curse:15,truce:4,decoy:-20};
+const EXPOS={flare:6,photon:9,foil:17,hole:24,vacc:30,sophon:3,stamp:6,black:-8,curse:15,truce:4,decoy:-20,sell:8,silence:25};
 function mkAct(key,label,cost,cd,cls,disabled,req){
   const parts=[];
   if(cost.m) parts.push('M '+cost.m);
@@ -2710,6 +2920,7 @@ function strikeCost(key,s){
   const w=WEAPONS[key];
   if(!w||!w.cost) return {m:0,e:0};
   let mul=strikeMul(s);
+  if(bm('hunter')) mul*=(1-0.15*bm('hunter'));
   // 组合技：坐标已被广播的目标，打起来更省 —— 情报本身就是武器
   if(s&&s.cursed>0) mul*=0.85;
   return {m:Math.round((w.cost.m||0)*mul), e:Math.round((w.cost.e||0)*mul)};
@@ -2760,7 +2971,7 @@ function doAction(k){
     const c=colonizeCost(hopOf(s),lyTo(s),s);
     if(S.matter<c){ toast('物质不足','warn'); return; }
     S.matter-=c; s.owner='me'; s.vassal=false; s.known=true; s.level=1; s.pop=30; s.defense=28;
-    S.colCount=(S.colCount||0)+1;
+    S.colCount=(S.colCount||0)+1; styleAdd('col');
     if(s.ruin){ S.ruinCol=(S.ruinCol||0)+1; if(S.ruinCol>=3) achieve('ruin3'); }
     S.cd.colonize=1;
     spawnParticles(s.x,s.y,s.z,14,'242,205,123');
@@ -2877,6 +3088,7 @@ function doAction(k){
     if(S.level<2){ toast('文明等级不足','warn'); return; }
     if(!canPay(w.cost)){ toast('物质或能量不足','warn'); return; }
     S.matter-=w.cost.m; S.energy-=w.cost.e; S.cd[k]=w.cd; expUp(6);
+    styleAdd('flare');
     S.effects.push({kind:'photon',t:0,dur:1.3,st:s,scale:0.6});
     addLog(`一束相位锁定的激光打进 ${s.name}，恒星表面撕开一道耀斑。`,'warn');
     setTimeout(()=>{
@@ -2920,6 +3132,7 @@ function doAction(k){
     if(S.level<3){ toast('需要 Ⅲ 级文明','warn'); return; }
     if(!canPay(w.cost)){ toast('物质或能量不足','warn'); return; }
     S.matter-=w.cost.m; S.energy-=w.cost.e; S.cd[k]=w.cd; expUp(-8);
+    styleAdd('dark');
     S.effects.push({kind:'foil',t:0,dur:1.5,st:s,scale:0.7});
     s.darkCiv=s.civ; s.state='dark'; s.civ=null; s.owner=null;
     s.defense=0; s.pop=0; s.level=0;
@@ -2968,18 +3181,58 @@ function doAction(k){
     renderHUD(); renderSheet(); return;
   }
 
+  if(k==='sell'){
+    if(!s.civ||s.state!=='alive'||s.owner==='me'){ toast('只能卖别的文明的坐标','warn'); return; }
+    if(S.energy<45){ toast('能量不足','warn'); return; }
+    const cands=S.stars.filter(a=>a.civ&&a.owner!=='me'&&a.state==='alive'&&a.id!==s.id);
+    if(!cands.length){ toast('银河里没有第二个买家','warn'); return; }
+    S.energy-=45; S.cd[k]=3;
+    const buyer=cands.slice().sort((a,b)=>(b.level||1)-(a.level||1))[0];
+    s.grudge=Math.min(26,(s.grudge||0)+10);
+    buyer.grudge=Math.min(26,(buyer.grudge||0)+10);
+    expUp(8); styleAdd('sell');
+    raidAI(buyer,s,diffCfg());
+    addLog(`你把 ${rootCiv(s.civ)} 的坐标卖给 ${rootCiv(buyer.civ)}。一段航道换三个字，剩下的交给他们自己解决。`,'warn');
+    toast('坐标已售出 · 两家都记下了仇','gold');
+    computeDist(); renderHUD(); renderSheet(); return;
+  }
+  if(k==='silence'){
+    const mine=ownedStars().length, need=Math.ceil(S.stars.length*0.4);
+    if(mine<need){ toast('需要控制 40% 的星系（当前 '+mine+'/'+need+'）','warn'); return; }
+    if(!canPay(w.cost)){ toast('物质或能量不足','warn'); return; }
+    S.matter-=w.cost.m; S.energy-=w.cost.e; S.cd[k]=10;
+    expUp(25);
+    const foes=S.stars.filter(a=>a.civ&&a.owner!=='me'&&a.state==='alive');
+    foes.forEach(a=>{ a.grudge=Math.min(26,(a.grudge||0)+14); });
+    let fights=0;
+    foes.forEach(a=>{
+      const others=aiNeighbors(a,2).filter(o=>o.owner!=='me'&&o.civ&&o.id!==a.id);
+      if(!others.length) return;
+      raidAI(a,others[Math.floor(Math.random()*others.length)],diffCfg());
+      fights++;
+    });
+    addLog('静默协议：你把全银河的坐标一次性摊在所有人面前。'+fights+' 处战场在同一秒亮起——他们终于看见了彼此，而不是只看见你。','gold');
+    toast('静默协议 · 全银河自相残杀','gold');
+    achieve('silence');
+    computeDist(); renderHUD(); renderSheet(); checkEnd(); return;
+  }
+
   if(k==='decoy'){
     if(S.level<2){ toast('文明等级不足','warn'); return; }
     if(!canPay(w.cost)){ toast('能量不足','warn'); return; }
     S.energy-=w.cost.e; S.cd[k]=w.cd;
     const strong=(s.state==='dark');
-    expUp(strong?-35:-20);
+    const dm=1+0.4*bm('dark');
+    const wear=Math.max(0.4,1-0.15*(S.decoyWear||0));   // 用多了，对面就认得出假坐标
+    expUp((strong?-35:-20)*dm*wear);
+    styleAdd('decoy');
+    if(S.decoyWear) S.decoyWear++;
     S.decoyCount=(S.decoyCount||0)+1;
     if(S.decoyCount>=3) achieve('decoy3');
     addLog(strong
       ? `你把诱饵挂进 ${s.name} 的黑域边界：光速墙替你吞掉了整段坐标。`
       : `你在 ${s.name} 的方向放出一段伪造的引力波，把你的坐标折进了噪声里。`,'cool');
-    toast(strong?'黑域诱饵 · 暴露 -35':'坐标已掺入干扰 · 暴露 -20','gold');
+    toast(strong?'黑域诱饵 · 暴露 -'+Math.round(35*dm*wear):'坐标已掺入干扰 · 暴露 -'+Math.round(20*dm*wear),'gold');
     renderHUD(); renderSheet(); return;
   }
 
@@ -3018,7 +3271,7 @@ function deterBroadcast(){
   if(S.selected) renderSheet();
 }
 function researchCost(){
-  const k=(S.trait&&S.trait.k==='scholar')?0.7:1;
+  const k=((S.trait&&S.trait.k==='scholar')?0.7:1)*(1-0.25*bm('lore'));
   return {m:Math.round(150*Math.pow(1.62,S.level-1)*k),e:Math.round(120*Math.pow(1.58,S.level-1)*k)};
 }
 let researchPending=0;
@@ -3040,6 +3293,7 @@ function doResearch(force){
   toast('文明升至 '+LV_NAME[S.level]+' 级 · 产能 +14%','gold');
   expUp(2);
   renderHUD(); if(S.selected) renderSheet();
+  branchOffer();
 }
 
 /* ================= HUD ================= */
@@ -3070,7 +3324,9 @@ function renderHUD(){
   const th=S.threatCount||0;
   const ctl=document.getElementById('hCtl');
   if(ctl) ctl.innerHTML='控制 <b>'+Math.round(mine/tot*100)+'%</b> · 存续 <b>'+alive+'</b>'
-    +(th?' · <b style="color:#ff9f86">威胁 '+th+'</b>':'');
+    +(th?' · <b style="color:#ff9f86">威胁 '+th+'</b>':'')
+    +(S.parl?' · <b style="color:#ff6a52">◈ 议会 '+parlMembers().length+'</b>':'')
+    +(S.heat?' · <b style="color:#e6b34d">烈度 '+S.heat+'</b>':'');
   const rc=researchCost();
   const can=S.level<5&&S.matter>=rc.m&&S.energy>=rc.e;
   const pr=researchProgress();
@@ -3092,6 +3348,7 @@ function goalText(){
     return {t:'歌者巡猎 · '+S.singerTarget.name+' 还剩 '+S.singer+' 个纪元 · 诱饵把暴露压到 '
       +diffCfg().sClear+' 以下，或把那颗星封进黑域',c:'danger'};
   }
+  if(S.parl&&S.parl.cd<=1) return {t:'猎人议会下个纪元联合围剿 · '+parlMembers().length+' 个方向同时压上，先加固最薄的那颗',c:'danger'};
   const stg=expoStage();
   if(stg>=2) return {t:'暴露 '+Math.round(S.exposure)+'（'+EXPO_STAGE[stg].n+'）· '+EXPO_STAGE[stg].d,c:'danger'};
   if(S.level<2){
@@ -3581,7 +3838,7 @@ function toggleSet(k){
   SET[k]=!SET[k]; saveSet(); applySet(); buildRule();
   toast((k==='cb'?'色弱标记':k==='calm'?'减弱动效':k==='big'?'大字模式':'重武器二次确认')+(SET[k]?' 已开启':' 已关闭'),'cool');
 }
-const OPS_REQ={recon:1,colonize:1,fortify:1,decoy:1,flare:2,photon:2,sophon:2,stamp:2,truce:2,foil:3,black:3,curse:3,hole:4,vacc:4};
+const OPS_REQ={recon:1,colonize:1,fortify:1,decoy:1,flare:2,photon:2,sophon:2,stamp:2,truce:2,sell:2,foil:3,black:3,curse:3,silence:3,hole:4,vacc:4};
 function setRow(k,nm,d){
   return '<div class="setrow"><div><b>'+nm+'</b> <span style="color:#7c8ba0">'+d+'</span></div>'
     +'<div class="sw'+(SET[k]?' on':'')+'" data-set="'+k+'"><i></i></div></div>';
@@ -3638,7 +3895,25 @@ function buildRule(){
   +setRow('calm','减弱动效','粒子减半、脉冲放缓，省电也省眼')
   +setRow('big','大字模式','面板与日志字号放大')
   +setRow('safe','重武器二次确认','二向箔/奇点/真空衰变需点两次')
-  +'<h3>十一、星图图例</h3>'
+  +'<h3>十一、文明分支（每次升级三选一）</h3>'
+  +'<table><tr><th>分支</th><th>效果</th><th>已选</th></tr>'
+  +Object.keys(BRANCHES).map(k=>'<tr><td style="color:'+BRANCHES[k].c+'">'+BRANCHES[k].n+'</td><td>'+BRANCHES[k].d+'</td><td class="num">'+bm(k)+'</td></tr>').join('')
+  +'</table><p>升到 Ⅱ/Ⅲ/Ⅳ/Ⅴ 各给一次三选一，同一支可叠两层。教学期间的第一次升级由系统替你挑。</p>'
+  +'<h3>十二、猎人议会</h3>'
+  +'<p>成因：存活文明 ≥3，且满足「暴露 ≥ 警告线」或「抹除 ≥3」或「纪元 ≥26」。成员为仇恨最高的 3 个文明，互相停火、掩体 +20%、等级上限 +1、名字前带 ◈。</p>'
+  +'<p>每 3 个纪元一次<b>联合围剿</b>：成员按同一份坐标各打你一次，专挑掩体最薄的星系。围剿回合普通出手概率减半，免得叠成两轮。</p>'
+  +'<p>解散：杀掉盟主（第一个 ◈）即散；剩下的人仇恨 +6。'
+  +(S.parl?'<br>当前议会：<b style="color:#ff6a52">'+parlMembers().map(m=>rootCiv(m.civ)).join(' · ')+'</b>，下一轮围剿还有 <b>'+S.parl.cd+'</b> 个纪元。':'<br>当前没有议会。')+'</p>'
+  +'<h3>十三、星域烈度</h3>'
+  +'<p>每 8 个纪元 +1（上限 6）：所有文明的等级上限 +1/级，出手概率 ×(1+0.06×烈度)。现在 <b class="num">'+(S.heat||0)+'</b> 级。意思是——你拖得越久，银河越不耐烦。</p>'
+  +'<h3>十四、AI 会学着打你</h3>'
+  +'<p>同一招用多了就不灵：</p>'
+  +'<table><tr><th>你的习惯</th><th>触发</th><th>后果</th></tr>'
+  +'<tr><td>连续用恒星耀斑</td><td>3 次</td><td>所有敌方掩体 +30%，你的打击变浅</td></tr>'
+  +'<tr><td>反复放诱饵</td><td>3 次</td><td>诱饵效果每次 −15%，最低只剩四成</td></tr>'
+  +'<tr><td>靠黑域躲歌者</td><td>2 次</td><td>曲率探针上线，黑域有 50% 被穿透</td></tr>'
+  +'<tr><td>疯狂殖民扩张</td><td>4 次</td><td>猎手开始焦土，可殖民的无主星被提前烧掉</td></tr></table>'
+  +'<h3>十五、星图图例</h3>'
   +'<p><span style="color:#f6d693">● 金色</span> 你的星系（母星/殖民地/附庸/黑域）· '
   +'<span style="color:#63d8ca">● 青色</span> 别的文明 · '
   +'<span style="color:#8fa8c8">● 灰蓝</span> 未探测 · '
