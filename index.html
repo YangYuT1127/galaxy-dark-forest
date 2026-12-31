@@ -79,6 +79,10 @@ body.playing .goal{display:flex}
 @keyframes readyPulse{0%,100%{box-shadow:0 0 0 rgba(242,205,123,0)}50%{box-shadow:0 0 20px rgba(242,205,123,.38)}}
 
 /* ===== 日志 ===== */
+.rulefoot{margin:14px 0 6px;display:flex;justify-content:center}
+.rulelog{height:32px;padding:0 16px;border-radius:99px;border:1px solid rgba(242,205,123,.45);
+  background:rgba(242,205,123,.12);color:#f2cd7b;font-size:11.5px;letter-spacing:.06em;cursor:pointer}
+.rulelog:hover{background:rgba(242,205,123,.2)}
 #tut{position:fixed;z-index:26;display:none;pointer-events:none;max-width:min(276px,calc(100vw - 22px))}
 #tut.show{display:block}
 #tut .bub{position:relative;pointer-events:auto;padding:11px 15px;border-radius:13px;
@@ -188,14 +192,14 @@ body.big #sStats .v{font-size:15px}
 .sh-pl{flex:none;min-width:136px;min-height:136px;width:136px;height:136px;margin-right:16px;position:relative;align-self:center}
 .sh-pl canvas{width:136px;height:136px;display:block;filter:drop-shadow(0 0 10px rgba(120,170,255,.22))}
 .sh-tx{min-width:0;flex:1}
-.sh-close{flex:none;display:flex;align-items:center;gap:5px;height:29px;padding:0 12px;border-radius:99px;
+.sh-close{flex:none;display:flex;align-items:center;justify-content:center;gap:5px;height:30px;min-width:34px;padding:0 11px;border-radius:99px;
   border:1px solid rgba(172,212,255,.2);background:rgba(255,255,255,.055);color:#aec3dc;
   font-size:11.5px;letter-spacing:.14em;font-family:inherit;line-height:1;cursor:pointer;transition:.18s}
 .sh-close i{font-style:normal;font-size:14px;line-height:1;opacity:.75}
 .sh-close:active{transform:scale(.95);background:rgba(255,255,255,.11)}
 .legend{position:fixed;left:14px;top:calc(env(safe-area-inset-top) + 100px);z-index:12;
   display:none;flex-direction:column;gap:5px;pointer-events:none;opacity:.82}
-body.playing .legend{display:flex}
+body.playing .legend{display:none}
 .legend .li{display:flex;align-items:center;gap:6px;font-size:9.5px;letter-spacing:.12em;color:#8fa3bd}
 .legend .dot{width:7px;height:7px;border-radius:50%;flex:none}
 .legend .d1{background:#f6d693;box-shadow:0 0 10px rgba(246,214,147,.85)}
@@ -380,11 +384,9 @@ body.playing .legend{display:flex}
 </header>
 
 <div id="tools">
-  <button class="tb" id="btnResearch" title="科研升级">↑</button>
   <button class="tb" id="btnDeter" title="威慑广播：暴露 45 以上可让弱小的文明低头">◈</button>
   <button class="tb" id="btnNext" title="立即结束本回合">⏭</button>
   <button class="tb" id="btnPause" title="暂停">❙❙</button>
-  <button class="tb" id="btnLog" title="日志">≡</button>
   <button class="tb" id="btnHelp" title="规则速查">?</button>
 </div>
 
@@ -408,11 +410,7 @@ body.playing .legend{display:flex}
 
 <div id="toast"></div>
 
-<div class="legend">
-  <div class="li"><span class="dot d1"></span>你的星系</div>
-  <div class="li"><span class="dot d2"></span>其他文明</div>
-  <div class="li"><span class="dot d3"></span>未探测</div>
-</div>
+
 
 <aside id="sheet"><div class="sheet-in">
   <div class="sh-top">
@@ -421,7 +419,7 @@ body.playing .legend{display:flex}
       <h2 class="sh-name" id="sName">—</h2>
       <div class="sh-sub" id="sSub">—</div>
     </div>
-    <button class="sh-close" id="sClose"><i>✕</i>返回星图</button>
+    <button class="sh-close" id="sClose" title="收起面板，回到星图"><i>✕</i></button>
   </div>
   <div class="civmeta" id="sMeta"></div>
   <div class="stats" id="sStats"></div>
@@ -2058,7 +2056,8 @@ function drawOneStar(s){
   // 名字（收集，稍后统一避让绘制）
   const isHome=(s.id===S.homeId);
   const selHere=!!(S.selected&&S.selected.id===s.id);
-  const showLabel=S.phase==='play'&&(known||cam.zoom>=0.66||mine||isHome||selHere);
+  const notable=!!(s.civ||s.ruin||s.state==='dark'||(s.owner&&s.owner!=='me'));
+  const showLabel=S.phase==='play'&&(isHome||mine||selHere||(known&&notable)||cam.zoom>=1.0);
   if(showLabel){
     labelQueue.push({s,x:x,y:y+r+rr+9,mine:mine,known:known,home:isHome,
       t:isHome?(s.name+' · 你的文明'):s.name,
@@ -2592,12 +2591,10 @@ function renderSheet(){
   if(S.phase==='play'&&isMineStar&&S.level<5){
     const rc=researchCost();
     un.innerHTML='<div class="u1"><b>文明 '+ROMAN[S.level-1]+' 级 · '+LV_NAME[S.level]+'</b>'
-      +'<span class="u2">产能 +'+Math.round((lvBoost()-1)*100)+'% · 母星掩体上限 '+lvFortCap()+'</span></div>'
-      +'<div class="u3">科研 <span class="cost">M '+rc.m+' / E '+rc.e+'</span>（'+researchProgress()+'%）'
-      +'<span class="tap">点此升级</span></div>'
+      +'<span class="u2">科研 '+researchProgress()+'% · 升级需 M'+rc.m+' / E'+rc.e+'（点顶部「文明」）</span></div>'
       +'<div class="u4">'+LV_UNLOCK[S.level]+'</div>';
     un.classList.add('show');
-    un.onclick=()=>doResearch(true);
+    un.onclick=null;
   }else if(S.phase==='play'&&isMineStar){
     un.innerHTML='<div class="u1"><b>文明 Ⅴ 级 · 歌者的门槛</b><span class="u2">产能 +'+Math.round((lvBoost()-1)*100)+'%</span></div><div class="u4">全谱武器开放</div>';
     un.classList.add('show'); un.onclick=null;
@@ -2623,8 +2620,6 @@ function renderSheet(){
   }
   if(alive&&s.owner==='me'){
     if(S.level<5){
-      const rc=researchCost();
-      gSelf.push(mkAct('research','科研升级 '+ROMAN[S.level-1]+' → '+ROMAN[S.level],{m:rc.m,e:rc.e},0,'gold',!canPay({m:rc.m,e:rc.e})));
     }
     gSelf.push(mkAct('fortify','加固掩体',WEAPONS.fortify.cost,1,'',!canPay(WEAPONS.fortify.cost)||S.cd.fortify>0));
     if(s.state==='dark') gSelf.push(mkAct('unveil','解除黑域',{},2,'',S.cd.unveil>2));
@@ -3078,7 +3073,6 @@ function renderHUD(){
     +(th?' · <b style="color:#ff9f86">威胁 '+th+'</b>':'');
   const rc=researchCost();
   const can=S.level<5&&S.matter>=rc.m&&S.energy>=rc.e;
-  document.getElementById('btnResearch').classList.toggle('ready',can);
   const pr=researchProgress();
   const hb=document.getElementById('hLvBar');
   if(hb) hb.style.width=(S.level>=5?100:pr)+'%';
@@ -3411,10 +3405,6 @@ document.getElementById('btnAgain').addEventListener('click',()=>{
   requestAnimationFrame(()=>{ cam.tzoom=fitZoom(); });
 });
 
-document.getElementById('btnResearch').addEventListener('click',()=>{
-  if(S.phase!=='play') return;
-  doResearch();
-});
 document.getElementById('hLvBox').addEventListener('click',()=>{
   if(S.phase!=='play') return;
   doResearch();
@@ -3432,14 +3422,10 @@ document.getElementById('btnPause').addEventListener('click',e=>{  if(S.phase!==
 });
 function setLog(open){
   const p=document.getElementById('logPanel');
-  const b=document.getElementById('btnLog');
   p.classList.toggle('show',open);
-  if(b) b.classList.toggle('on',open);
+  if(open){ setRule(false); closeSheet(); }   // 一次只开一个浮层，画面不叠
 }
 function closeLog(){ setLog(false); }
-document.getElementById('btnLog').addEventListener('click',()=>{
-  setLog(!document.getElementById('logPanel').classList.contains('show'));
-});
 document.getElementById('logClose').addEventListener('click',e=>{
   e.stopPropagation(); closeLog();
 });
@@ -3449,7 +3435,7 @@ document.getElementById('btnHelp').addEventListener('click',()=>{
 
 /* ================= 动作式新手教学：指到你该点的地方 ================= */
 const TUT_KEY='df_tut_done';
-let TUTI=0, TUTON=false, TUTSTAR=null, TUTTIMER=null, TUTDRAG=0, TUTYAW=0, TUTFORT=null, tutEl=null;
+let TUTI=0, TUTON=false, TUTSTAR=null, TUTTIMER=null, TUTDRAG=0, TUTYAW=0, TUTSNAP={}, tutEl=null;
 const TUT_STEPS=[
  {kind:'dom', sel:'#hLvBox',
   text:'第一步 · 点这里，把文明升到 Ⅱ 级。不升级，你造不出任何武器。',
@@ -3460,7 +3446,7 @@ const TUT_STEPS=[
  {kind:'dom', sel:'#sActs .act[data-k="flare"]', fb:'#sActs',
   miss:'这颗还不能打（未探测，或不是敌对文明）。先在星图上点一颗红色的星，或用「深空探测」点亮它。',
   text:'第三步 · 点「恒星耀斑」，开你的第一枪。它只 +5 暴露，是所有武器里最便宜的。',
-  ok:()=>S.kills>0||S.stars.some(x=>x.ruin)||(TUTFORT!=null&&S.selected&&S.selected.fort<TUTFORT)},
+  ok:()=>S.kills>(TUTSNAP.kills||0)||S.stars.filter(x=>x.ruin).length>(TUTSNAP.ruin||0)||S.exposure>(TUTSNAP.exp||0)+0.5},
  {kind:'drag',
   text:'第四步 · 按住星图拖一下。银河是立体的，转起来才看得清谁在你旁边。',
   ok:()=>Math.abs(cam.tyaw-TUTYAW)>0.28||TUTDRAG>130},
@@ -3560,7 +3546,7 @@ function tutNext(){
   if(!TUTON) return;
   TUTI++;
   if(TUTI>=TUT_STEPS.length){ tutEnd(); return; }
-  if(TUTI===2) TUTFORT=(S.selected?S.selected.fort:null);   // 记住开火前的掩体
+  if(TUTI===2) TUTSNAP={kills:S.kills,ruin:S.stars.filter(x=>x.ruin).length,exp:S.exposure};   // 开火前基线
   tutRender();
   // 面板/按钮的 DOM 是在 renderSheet 之后才填好的，稍等一拍再校对文案与高亮
   const at=TUTI;
@@ -3651,9 +3637,20 @@ function buildRule(){
   +setRow('cb','色弱标记','威胁环加 ! 与实线，不只靠颜色')
   +setRow('calm','减弱动效','粒子减半、脉冲放缓，省电也省眼')
   +setRow('big','大字模式','面板与日志字号放大')
-  +setRow('safe','重武器二次确认','二向箔/奇点/真空衰变需点两次');
+  +setRow('safe','重武器二次确认','二向箔/奇点/真空衰变需点两次')
+  +'<h3>十一、星图图例</h3>'
+  +'<p><span style="color:#f6d693">● 金色</span> 你的星系（母星/殖民地/附庸/黑域）· '
+  +'<span style="color:#63d8ca">● 青色</span> 别的文明 · '
+  +'<span style="color:#8fa8c8">● 灰蓝</span> 未探测 · '
+  +'<span style="color:#f2cd7b">◌ 金色虚线</span> 可殖民的废墟 · '
+  +'<span style="color:#ff9f86">◌ 红环</span> 威胁你且够得着的文明。</p>'
+  +'<p>操作：单指拖动转星河 · 双指或滚轮缩放 · 轻点星球展开指令。升级只有一个入口——顶部「文明」条。</p>'
+  +'<div class="rulefoot"><button class="rulelog" id="ruleOpenLog">打开银河纪事 ›</button></div>';
+  const rl=document.getElementById('ruleOpenLog');
+  if(rl) rl.onclick=()=>{ setRule(false); setLog(true); };
 }
 function setRule(open){
+  if(open){ setLog(false); closeSheet(); }
   const p=document.getElementById('rulePanel'), b=document.getElementById('btnHelp');
   if(!p) return;
   if(open) buildRule();
