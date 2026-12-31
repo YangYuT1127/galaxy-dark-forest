@@ -79,6 +79,31 @@ body.playing .goal{display:flex}
 @keyframes readyPulse{0%,100%{box-shadow:0 0 0 rgba(242,205,123,0)}50%{box-shadow:0 0 20px rgba(242,205,123,.38)}}
 
 /* ===== 日志 ===== */
+#tut{position:fixed;left:50%;transform:translateX(-50%);z-index:26;width:min(468px,calc(100vw - 26px));display:none;pointer-events:none}
+#tut.show{display:block}
+#tut .box{pointer-events:auto;padding:13px 16px 12px;border-radius:15px;
+  background:linear-gradient(180deg,rgba(24,36,58,.95),rgba(8,12,24,.96));
+  backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+  border:1px solid rgba(242,205,123,.28);box-shadow:0 16px 44px rgba(0,0,0,.6),0 0 0 1px rgba(0,0,0,.2)}
+#tut .hd{display:flex;align-items:baseline;gap:9px;margin-bottom:6px}
+#tut .step{font-size:9.5px;letter-spacing:.2em;color:#7c8ba0;flex:none}
+#tut b{font-size:13.5px;color:#f2cd7b;font-weight:600}
+#tut p{margin:0;font-size:12.5px;line-height:1.68;color:#c3d2e6;white-space:pre-line}
+#tut .row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px}
+#tut .skipb{background:none;border:0;color:#6d7f96;font-size:11px;padding:6px 2px;cursor:pointer}
+#tut .skipb:active{color:#9fb3c8}
+#tut .nextb{height:30px;padding:0 16px;border-radius:99px;border:1px solid rgba(242,205,123,.46);
+  background:linear-gradient(180deg,rgba(242,205,123,.22),rgba(242,205,123,.1));color:#f2cd7b;
+  font-size:12px;letter-spacing:.06em;cursor:pointer}
+#tut .nextb:active{transform:scale(.96)}
+.tutlink{margin-top:14px;font-size:11.5px;color:#7c8ba0;letter-spacing:.04em;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.tutlink:active{color:#f2cd7b}
+.tut-hl{border-radius:12px;animation:tutPulse 1.9s ease-in-out infinite}
+@keyframes tutPulse{
+  0%,100%{box-shadow:0 0 0 1px rgba(242,205,123,.4),0 0 14px rgba(242,205,123,.16)}
+  50%{box-shadow:0 0 0 2px rgba(242,205,123,.72),0 0 26px rgba(242,205,123,.3)}
+}
+@media (max-width:560px){#tut{width:calc(100vw - 16px)}#tut .box{padding:11px 13px 10px}#tut p{font-size:12px}}
 #rulePanel{
   position:fixed;right:64px;top:calc(env(safe-area-inset-top) + 112px);bottom:0;width:min(400px,calc(100vw - 88px));z-index:21;
   padding:0 0 calc(env(safe-area-inset-bottom) + 12px);pointer-events:none;
@@ -369,6 +394,12 @@ body.playing .legend{display:flex}
   <div id="ruleBody"></div>
 </div></div>
 
+<div id="tut"><div class="box">
+  <div class="hd"><span class="step" id="tutStep">第 1 个纪元</span><b id="tutTtl">—</b></div>
+  <p id="tutBody">—</p>
+  <div class="row"><button class="skipb" id="tutSkip">跳过教学</button><button class="nextb" id="tutNext">下一步</button></div>
+</div></div>
+
 <div id="toast"></div>
 
 <div class="legend">
@@ -409,6 +440,7 @@ body.playing .legend{display:flex}
   <button class="btn ghost" id="btnDaily">今日银河 · 固定星图</button>
   <button class="btn ghost" id="btnResume" style="display:none">继续上一局 · 纪元 <b id="resumeTurn">—</b></button>
   <div class="footnote">单指拖动 转动星河 · 双指或滚轮 缩放<br>轻点星球 展开指令</div>
+  <div class="tutlink" id="btnTut">重看 6 步新手教学 ›</div>
 </div>
 
 <div id="over">
@@ -2493,6 +2525,7 @@ function threatScan(){
 function renderSheet(){
   const s=S.selected;
   if(!s) return;
+  tutTick();   // 点开星球也算一次“做完了”
   document.getElementById('sName').textContent=s.name;
   const sub=[];
   if(s.state==='flattened') sub.push('二维化 · 时间停止');
@@ -2697,7 +2730,7 @@ function bindActs(){
 
 function doAction(k){
   const s=S.selected;
-  if(!s||S.phase!=='play'||S.paused) return;
+  if(!s||S.phase!=='play') return;   // 冻结时间也能下令，点下去立刻结算
   if(k==='research'){ doResearch(true); renderHUD(); if(S.selected) renderSheet(); return; }
   let w=WEAPONS[k];
   if(!w) return;
@@ -3010,6 +3043,7 @@ function doResearch(force){
 
 /* ================= HUD ================= */
 function renderHUD(){
+  tutTick();
   document.getElementById('hTurn').textContent=String(S.turn).padStart(3,'0');
   const hd=document.getElementById('hDiff');
   if(hd) hd.textContent=diffCfg().n;
@@ -3085,8 +3119,11 @@ function syncTop(){
   const b=Math.round(hi.getBoundingClientRect().bottom)+10;
   const tb=document.getElementById('tools');
   if(tb) tb.style.top=b+'px';
+  tutPlace();
   const lg=document.querySelector('.legend');
   if(lg) lg.style.top=(b+2)+'px';
+  const tu=document.getElementById('tut');
+  if(tu&&tu.classList.contains('show')) tu.style.top=(b+6)+'px';
 }
 
 function renderGoal(){
@@ -3319,6 +3356,7 @@ function startGame(reuseSeed,echo){
     selectStar(S.stars[S.homeId]);
   },1100);
   if(!S.trait||!S.trait.n) addLog('你的文明特性：'+((S.trait&&S.trait.n)||'无'),'');
+  tutMaybeStart();
 }
 
 document.getElementById('btnSame').addEventListener('click',()=>{
@@ -3401,6 +3439,74 @@ document.getElementById('logClose').addEventListener('click',e=>{
 document.getElementById('btnHelp').addEventListener('click',()=>{
   setRule(!document.getElementById('rulePanel').classList.contains('show'));
 });
+
+/* ================= 开局 6 个纪元的新手教学 ================= */
+const TUT_KEY='df_tut_done';
+const TUT_STEPS=[
+ {t:'你已经在母星系醒来',
+  b:'这是 92 颗真实存在的恒星系，距离按实际观测换算。你的母星已经被选中，面板就开在旁边。\n拖动可以转动星河，双指或滚轮缩放；点别的星球会切换面板。',
+  hl:'#galaxy', ok:()=>false},
+ {t:'面板里只有四件事',
+  b:'等级 = 你能造什么武器；人口 = 体量（不产资源）；掩体 = 它有多耐打；航程 = 打它要付多少路费。\n「你的星系 · 每回合 M/E」就是你这笔买卖的底气。',
+  hl:'#sheet', ok:()=>false},
+ {t:'先升到 Ⅱ 级',
+  b:'点顶部「文明」条，花 M150 / E120 升到 Ⅱ 级。\n不升级，你连一发耀斑都造不出来——这是黑暗森林的第一课。',
+  hl:'#hLvBox', ok:()=>S.level>=2},
+ {t:'开第一枪',
+  b:'选一颗近邻、等级最低的星，点「恒星耀斑」。\n掩体打穿、文明降到末级，它会变成金色虚线的废墟。耀斑只 +6 暴露，是最便宜的第一枪。',
+  hl:'#sActs', ok:()=>S.kills>0||S.stars.some(x=>x.ruin)},
+ {t:'把废墟变成你的',
+  b:'点那颗废墟 → 「殖民」。疆域 +1，每回合收入立刻涨，才有下一发的本钱。',
+  hl:'#sActs', ok:()=>S.colCount>=1},
+ {t:'最后：学会看暴露',
+  b:'暴露条后面写着「距巡猎 N」。开火会涨，诱饵 −20、黑域 −8、自然 −1/回合。\n到线歌者就来，你只有 7 个回合躲开它。教学到此结束，接下来是你的银河。',
+  hl:'#hExpBar', ok:()=>false}
+];
+let TUTI=0, TUTON=false, tutEl=null;
+function tutMaybeStart(){
+  let done=false;
+  try{ done=localStorage.getItem(TUT_KEY)==='1'; }catch(e){}
+  if(done) return;
+  TUTON=true; TUTI=0; tutRender();
+}
+function tutPlace(){
+  const box=document.getElementById('tut'), hi=document.querySelector('.hud-inner');
+  if(box&&hi) box.style.top=(Math.round(hi.getBoundingClientRect().bottom)+6)+'px';
+}
+function tutRender(){
+  const box=document.getElementById('tut'); if(!box) return;
+  if(!TUTON){ box.classList.remove('show'); tutHl(null); return; }
+  const st=TUT_STEPS[TUTI]; if(!st){ tutEnd(); return; }
+  document.getElementById('tutStep').textContent='第 '+(TUTI+1)+' 个纪元 · 共 '+TUT_STEPS.length;
+  document.getElementById('tutTtl').textContent=st.t;
+  document.getElementById('tutBody').textContent=st.b;
+  box.classList.add('show');
+  tutHl(st.hl); tutPlace();
+}
+function tutHl(sel){
+  if(tutEl&&tutEl.classList) tutEl.classList.remove('tut-hl');
+  tutEl=sel?document.querySelector(sel):null;
+  if(tutEl&&tutEl.classList) tutEl.classList.add('tut-hl');
+}
+function tutNext(){
+  if(!TUTON) return;
+  TUTI++;
+  if(TUTI>=TUT_STEPS.length){ tutEnd(); return; }
+  tutRender();
+}
+function tutClose(){
+  TUTON=false;
+  try{ localStorage.setItem(TUT_KEY,'1'); }catch(e){}
+  const box=document.getElementById('tut'); if(box) box.classList.remove('show');
+  tutHl(null);
+}
+function tutEnd(){ tutClose(); toast('教学结束 · 银河归你了','gold'); }
+function tutSkip(){ if(!TUTON) return; tutClose(); toast('已跳过教学 · 右上 ? 随时能查规则','cool'); }
+function tutTick(){
+  if(!TUTON||S.phase!=='play') return;
+  const st=TUT_STEPS[TUTI];
+  if(st&&st.ok&&st.ok()) tutNext();
+}
 
 /* ================= 规则速查 · 一页看懂（数值全部来自运行时配置） ================= */
 const SET_KEY='df_set';
@@ -3548,6 +3654,14 @@ function wipeAll(){
 window.addEventListener('resize',()=>{resize(); try{renderHUD();}catch(e){} });
 window.addEventListener('orientationchange',()=>setTimeout(resize,120));
 
+document.getElementById('tutNext').addEventListener('click',tutNext);
+document.getElementById('tutSkip').addEventListener('click',tutSkip);
+const _btnTut=document.getElementById('btnTut');
+if(_btnTut) _btnTut.addEventListener('click',()=>{
+  try{ localStorage.removeItem(TUT_KEY); }catch(e){}
+  startGame();
+  tutMaybeStart();
+});
 document.getElementById('btnResume').addEventListener('click',()=>{
   const sv=readSave();
   if(sv) applySave(sv); else toast('没有可用的存档','warn');
