@@ -1,0 +1,3582 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#04060e">
+<title>黑暗森林 · 银河征伐</title>
+<link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Noto+Serif+SC:wght@300;400;600;900&display=swap">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#04060e;color:#dfe9f7}
+body{
+  font-family:"FangSong","STFangsong","仿宋_GB2312","FangSong_GB2312","Noto Serif SC","Songti SC","STSong",serif;
+  user-select:none;-webkit-user-select:none;
+}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#sky{z-index:0}
+#galaxy{z-index:1}
+#hud,#tools,#sheet{opacity:0;transition:opacity .8s}
+body.playing #hud,body.playing #tools,body.playing #sheet{opacity:1}
+.mono{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-variant-numeric:tabular-nums}
+
+/* ===== HUD ===== */
+#hud{position:fixed;top:0;left:0;right:0;z-index:10;padding:calc(env(safe-area-inset-top) + 10px) 12px 0;pointer-events:none}
+.hud-inner{
+  pointer-events:auto;max-width:640px;margin:0 auto;padding:9px 13px 8px;border-radius:14px;
+  background:linear-gradient(180deg,rgba(20,32,54,.9),rgba(6,10,20,.86));
+  backdrop-filter:blur(22px) saturate(1.4);-webkit-backdrop-filter:blur(22px) saturate(1.4);
+  border:1px solid rgba(180,215,255,.2);
+  box-shadow:0 14px 44px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.09);
+}
+.hud-row{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.hi{display:flex;flex-direction:column;gap:2px;line-height:1.1}
+.hi .k{font-size:9.5px;letter-spacing:.22em;color:#8b9db5}
+.hi.lv .k{display:flex;justify-content:space-between;align-items:baseline;gap:4px;letter-spacing:.10em}
+.hi .k .lvp{font-style:normal;font-size:8.5px;letter-spacing:.04em;color:#8ea3bc;white-space:nowrap}
+.hi .k .dv{font-style:normal;color:#f2cd7b;margin-left:5px;letter-spacing:.08em}
+.hi .v{font-size:15.5px;color:#f0f6ff;letter-spacing:.01em}
+.hi .v.gold{color:#f7d78c}
+.hi.lv{cursor:pointer;padding:1px 3px 0;margin:-1px -3px 0;border-radius:8px;transition:.2s}
+.hi.lv:active{background:rgba(242,205,123,.1)}
+.hi.lv .lvbar{display:block;height:2px;margin-top:4px;border-radius:2px;background:rgba(140,170,210,.16);overflow:hidden}
+.hi.lv .lvbar b{display:block;height:100%;width:0;border-radius:2px;background:linear-gradient(90deg,#6fc4d8,#f2cd7b);transition:width .5s ease}
+.hi.lv.rdy .v{animation:lvRdy 2s ease-in-out infinite}
+.hi.lv.rdy .lvbar b{background:linear-gradient(90deg,#f2cd7b,#fff3d2)}
+@keyframes lvRdy{0%,100%{opacity:1}50%{opacity:.55}}
+.expo{display:flex;align-items:center;gap:8px;margin-top:6px}
+.expo .k{font-size:9.5px;letter-spacing:.22em;color:#7c8ba0;flex:none}
+.expo .bar{flex:1;height:3px;border-radius:2px;background:rgba(140,170,210,.14);overflow:hidden}
+.expo .bar i{display:block;height:100%;width:0;border-radius:2px;background:linear-gradient(90deg,#6fc4d8,#f2cd7b 55%,#ff5b45);transition:width .5s ease}
+.expo .v{font-size:11.5px;color:#c7d6ea;flex:none;min-width:26px;text-align:right}
+.expo .ex-tag{flex:none;font-style:normal;font-size:9px;letter-spacing:.12em;padding:1px 5px;border-radius:5px;
+  border:1px solid rgba(126,224,184,.4);color:#7ee0b8;white-space:nowrap}
+.expo .ctl{flex:none;font-size:10.5px;letter-spacing:.1em;color:#8ea3bc;padding-left:10px;border-left:1px solid rgba(150,180,220,.16)}
+.expo .ctl b{color:#f2cd7b;font-weight:400}
+.tick{height:2px;margin-top:9px;background:rgba(140,170,210,.12);border-radius:2px;overflow:hidden}
+.tick i{display:block;height:100%;width:100%;background:linear-gradient(90deg,rgba(242,205,123,.25),#f2cd7b);transform-origin:left;border-radius:2px}
+.goal{margin-top:6px;font-size:9.5px;letter-spacing:.06em;color:#8ea3bc;display:none;align-items:center;gap:5px;line-height:1.35}
+body.playing .goal{display:flex}
+.goal.on{color:#f2cd7b}
+.goal::before{content:'▸';color:rgba(242,205,123,.7);font-size:8px}
+.goal.danger{color:#ff9f86}
+.goal.danger::before{content:'⚠';color:#ff9f86;font-size:9px}
+
+/* ===== 右侧工具 ===== */
+#tools{position:fixed;right:12px;top:calc(env(safe-area-inset-top) + 112px);z-index:11;display:flex;flex-direction:column;gap:8px}
+.tb{
+  width:40px;height:40px;border-radius:12px;display:grid;place-items:center;cursor:pointer;
+  background:linear-gradient(180deg,rgba(24,38,62,.9),rgba(8,13,24,.86));
+  backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+  border:1px solid rgba(180,215,255,.18);color:#c3d5ea;font-size:14px;font-family:inherit;
+  box-shadow:0 6px 22px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.08);
+  transition:.22s;
+}
+.tb:active{transform:scale(.94)}
+.tb.on{color:#f2cd7b;border-color:rgba(242,205,123,.4);box-shadow:0 0 18px rgba(242,205,123,.16)}
+.tb.ready{color:#f2cd7b;border-color:rgba(242,205,123,.5);animation:readyPulse 2.6s ease-in-out infinite}
+@keyframes readyPulse{0%,100%{box-shadow:0 0 0 rgba(242,205,123,0)}50%{box-shadow:0 0 20px rgba(242,205,123,.38)}}
+
+/* ===== 日志 ===== */
+#rulePanel{
+  position:fixed;right:64px;top:calc(env(safe-area-inset-top) + 112px);bottom:0;width:min(400px,calc(100vw - 88px));z-index:21;
+  padding:0 0 calc(env(safe-area-inset-bottom) + 12px);pointer-events:none;
+}
+@media (max-width:560px){
+  #rulePanel{left:8px;right:8px;width:auto;top:calc(env(safe-area-inset-top) + 92px);}
+  #rulePanel .inner{border-radius:14px}
+}
+#rulePanel .inner{
+  pointer-events:auto;height:100%;display:flex;flex-direction:column;border-radius:16px;overflow:hidden;
+  background:linear-gradient(180deg,rgba(19,30,50,.93),rgba(6,10,20,.95));
+  backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);
+  border:1px solid rgba(172,212,255,.14);box-shadow:0 20px 60px rgba(0,0,0,.6);
+  opacity:0;transform:translateY(8px) scale(.98);transition:.28s;visibility:hidden;
+}
+#rulePanel.show .inner{opacity:1;transform:none;visibility:visible}
+#rulePanel .ph{display:flex;align-items:center;justify-content:space-between;gap:8px;
+  font-size:10px;letter-spacing:.3em;color:#7c8ba0;padding:13px 16px 9px;border-bottom:1px solid rgba(172,212,255,.1)}
+#ruleBody{flex:1;overflow-y:auto;padding:12px 14px 20px;-webkit-overflow-scrolling:touch;color:#a9bdd6;font-size:12.5px;line-height:1.62}
+#ruleBody h3{font-size:11px;letter-spacing:.18em;color:#f2cd7b;margin:15px 0 7px;font-weight:600}
+#ruleBody h3:first-child{margin-top:2px}
+#ruleBody p{margin:0 0 7px}
+#ruleBody b{color:#e8eef8}
+#ruleBody .num{color:#8fd8e6;font-variant-numeric:tabular-nums}
+#ruleBody table{width:100%;border-collapse:collapse;margin:4px 0 9px;font-size:11.5px}
+#ruleBody th{text-align:left;color:#7c8ba0;font-weight:500;padding:3px 4px;border-bottom:1px solid rgba(172,212,255,.12)}
+#ruleBody td{padding:3px 4px;border-bottom:1px solid rgba(172,212,255,.06);font-variant-numeric:tabular-nums}
+#ruleBody tr.cur td{color:#f2cd7b}
+#ruleBody .setrow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid rgba(172,212,255,.07)}
+#ruleBody .sw{flex:none;width:38px;height:21px;border-radius:99px;background:rgba(255,255,255,.1);position:relative;transition:.2s;cursor:pointer;border:1px solid rgba(172,212,255,.16)}
+#ruleBody .sw i{position:absolute;top:2px;left:2px;width:15px;height:15px;border-radius:50%;background:#8fa3b8;transition:.2s}
+#ruleBody .sw.on{background:rgba(126,224,184,.28);border-color:rgba(126,224,184,.5)}
+#ruleBody .sw.on i{left:20px;background:#7ee0b8}
+body.big #ruleBody,body.big #logPanel .lg,body.big #sSub,body.big #hGoal{font-size:15px}
+body.big #sStats .v{font-size:15px}
+#logPanel{
+  position:fixed;right:64px;top:calc(env(safe-area-inset-top) + 112px);bottom:0;width:min(322px,calc(100vw - 88px));z-index:20;
+  padding:0 0 calc(env(safe-area-inset-bottom) + 12px);pointer-events:none;
+}
+#logPanel .inner{
+  pointer-events:auto;height:100%;display:flex;flex-direction:column;gap:0;border-radius:16px;overflow:hidden;
+  background:linear-gradient(180deg,rgba(19,30,50,.86),rgba(6,10,20,.9));
+  backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);
+  border:1px solid rgba(172,212,255,.14);box-shadow:0 20px 60px rgba(0,0,0,.6);
+  opacity:0;transform:translateY(8px) scale(.98);transition:.3s;visibility:hidden;
+}
+#logPanel.show .inner{opacity:1;transform:none;visibility:visible}
+#logPanel .ph{font-size:10px;letter-spacing:.3em;color:#7c8ba0;padding:13px 16px 9px;border-bottom:1px solid rgba(172,212,255,.1)}
+#logList{flex:1;overflow-y:auto;padding:8px 8px 14px;-webkit-overflow-scrolling:touch}
+.lg{padding:7px 9px;border-radius:9px;margin-bottom:4px;font-size:12.5px;line-height:1.55;color:#a9bdd6;border-left:2px solid transparent}
+.lg .tm{color:#5f708a;font-size:10px;margin-right:6px}
+.lg.warn{color:#ffb08a;border-left-color:rgba(255,110,80,.5);background:rgba(255,90,60,.05)}
+.lg.gold{color:#f2cd7b;border-left-color:rgba(242,205,123,.5);background:rgba(242,205,123,.05)}
+.lg.cool{color:#8fd8e6;border-left-color:rgba(110,205,225,.45)}
+#logPanel .ph{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.lg-x{flex:none;display:flex;align-items:center;gap:4px;height:26px;padding:0 10px;border-radius:99px;
+  border:1px solid rgba(172,212,255,.2);background:rgba(255,255,255,.05);color:#aec3dc;
+  font-family:inherit;font-size:11px;letter-spacing:.12em;line-height:1;cursor:pointer;transition:.18s}
+.lg-x:active{transform:scale(.95);background:rgba(255,255,255,.11)}
+
+/* ===== 星球抽屉 ===== */
+#sheet{position:fixed;left:0;right:0;bottom:0;z-index:12;padding:0 10px calc(env(safe-area-inset-bottom) + 10px);
+  transform:translateY(calc(100% + 14px));visibility:hidden;
+  transition:transform .42s cubic-bezier(.22,.9,.24,1),visibility .42s}
+#sheet.show{transform:none;visibility:visible}
+.sheet-in{
+  max-width:640px;margin:0 auto;padding:13px 15px 11px;border-radius:20px;
+  max-height:calc(100vh - 118px);overflow-y:auto;overscroll-behavior:contain;
+  -webkit-overflow-scrolling:touch;
+  background:linear-gradient(180deg,rgba(21,33,54,.9),rgba(7,11,21,.92));
+  backdrop-filter:blur(24px) saturate(1.3);-webkit-backdrop-filter:blur(24px) saturate(1.3);
+  border:1px solid rgba(172,212,255,.16);
+  box-shadow:0 -12px 50px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.08);
+}
+.sh-top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.sh-name{font-size:19px;letter-spacing:.08em;color:#eaf3ff;margin:0;font-weight:400}
+.sh-sub{font-size:11px;letter-spacing:.14em;color:#93a5bd;margin-top:4px}
+.sh-pl{flex:none;min-width:136px;min-height:136px;width:136px;height:136px;margin-right:16px;position:relative;align-self:center}
+.sh-pl canvas{width:136px;height:136px;display:block;filter:drop-shadow(0 0 10px rgba(120,170,255,.22))}
+.sh-tx{min-width:0;flex:1}
+.sh-close{flex:none;display:flex;align-items:center;gap:5px;height:29px;padding:0 12px;border-radius:99px;
+  border:1px solid rgba(172,212,255,.2);background:rgba(255,255,255,.055);color:#aec3dc;
+  font-size:11.5px;letter-spacing:.14em;font-family:inherit;line-height:1;cursor:pointer;transition:.18s}
+.sh-close i{font-style:normal;font-size:14px;line-height:1;opacity:.75}
+.sh-close:active{transform:scale(.95);background:rgba(255,255,255,.11)}
+.legend{position:fixed;left:14px;top:calc(env(safe-area-inset-top) + 100px);z-index:12;
+  display:none;flex-direction:column;gap:5px;pointer-events:none;opacity:.82}
+body.playing .legend{display:flex}
+.legend .li{display:flex;align-items:center;gap:6px;font-size:9.5px;letter-spacing:.12em;color:#8fa3bd}
+.legend .dot{width:7px;height:7px;border-radius:50%;flex:none}
+.legend .d1{background:#f6d693;box-shadow:0 0 10px rgba(246,214,147,.85)}
+.legend .d2{background:#63d8ca;box-shadow:0 0 8px rgba(99,216,202,.6)}
+.legend .d3{background:#8fa8c8;opacity:.5}
+.bodies{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin:-1px 0 10px}
+.bodies .bk{font-size:9px;letter-spacing:.16em;color:#8b9bb2;margin-right:2px}
+.bodies .bc{font-size:10.5px;color:#c3d5ea;padding:3px 8px;border-radius:99px;
+  background:rgba(150,190,240,.07);border:1px solid rgba(172,212,255,.1);letter-spacing:.03em}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:12px 0 8px}
+.st .s{font-size:8.5px;letter-spacing:.04em;color:#8ea3bc;margin-top:2px}
+.lvhint{display:none;margin:0 0 10px;padding:9px 11px;border-radius:10px;font-size:11px;line-height:1.55;
+  letter-spacing:.03em;color:#becddf;cursor:pointer;
+  background:linear-gradient(100deg,rgba(242,205,123,.15),rgba(242,205,123,.045) 62%,rgba(120,170,240,.05));
+  border:1px solid rgba(242,205,123,.3);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.05)}
+.lvhint.show{display:block}
+.lvhint .u1{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.lvhint .u2{font-size:10px;color:#a8bad0;letter-spacing:.02em}
+.lvhint .u3{margin-top:4px;font-size:10px;color:#9fb2c9;display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
+.lvhint .tap{font-size:9px;color:#f2cd7b;letter-spacing:.1em;padding:1px 6px;border-radius:99px;
+  background:rgba(242,205,123,.12);border:1px solid rgba(242,205,123,.24)}
+.lvhint .u4{margin-top:4px;font-size:10px;color:#94a9c2;letter-spacing:.02em;line-height:1.5}
+.lvhint b{color:#f2cd7b;font-weight:400}
+.lvhint .cost{color:#c7d6ea;font-family:ui-monospace,Menlo,monospace;font-size:10px}
+.lvhint:active{background:rgba(242,205,123,.16)}
+.st{padding:6px 7px;border-radius:9px;background:rgba(150,190,240,.045);border:1px solid rgba(172,212,255,.07)}
+.st .k{font-size:9px;letter-spacing:.16em;color:#8b9bb2}
+.st .v{font-size:13px;color:#dfeaf8;margin-top:2px}
+.acts{display:flex;flex-wrap:wrap;gap:7px}
+.acts .act{flex:1 1 calc(50% - 4px);min-width:0}
+.acts .agrp{flex:1 1 100%}
+.agrp{font-size:9px;letter-spacing:.30em;color:#5f7391;margin:5px 0 -3px;padding-left:2px}
+.agrp:first-child{margin-top:0}
+.civmeta{display:none;flex-wrap:wrap;gap:6px 14px;margin-top:10px;font-size:11px;color:#8ea3bc;letter-spacing:.04em}
+.civmeta b{font-weight:400;color:#dfe9f7}
+.civmeta b.hi{color:#ff9f86}
+.civmeta .bad{color:#ff9f86}
+.civmeta .ok{color:#f2cd7b}
+.act{
+  display:flex;flex-direction:column;gap:2px;padding:8px 10px 9px;border-radius:11px;cursor:pointer;
+  border:1px solid rgba(172,212,255,.14);
+  background:linear-gradient(180deg,rgba(96,146,206,.11),rgba(34,58,100,.07));
+  color:#dbe7f6;font-family:inherit;font-size:13px;text-align:left;transition:.18s;
+}
+.act:active:not(:disabled){transform:scale(.97);background:linear-gradient(180deg,rgba(120,175,235,.2),rgba(40,70,120,.12))}
+.act:disabled{opacity:.3;cursor:default}
+.act .t{letter-spacing:.06em;font-size:13.5px}
+.act .c{font-size:10px;color:#9ab0ca;letter-spacing:.04em}
+.act.danger{border-color:rgba(255,110,90,.28);background:linear-gradient(180deg,rgba(255,90,70,.13),rgba(110,35,28,.08))}
+.act.danger .t{color:#ffb9a8}
+.act.gold{border-color:rgba(242,205,123,.3);background:linear-gradient(180deg,rgba(242,205,123,.13),rgba(120,90,40,.07))}
+.act.gold .t{color:#f2cd7b}
+.act.hi{border-color:rgba(150,205,255,.4)}
+
+/* ===== toast ===== */
+#toast{position:fixed;left:0;right:0;top:calc(env(safe-area-inset-top) + 124px);z-index:25;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none}
+.tt{
+  padding:7px 15px;border-radius:99px;font-size:12.5px;letter-spacing:.06em;
+  background:rgba(10,17,30,.82);backdrop-filter:blur(14px);border:1px solid rgba(172,212,255,.16);color:#d7e4f5;
+  animation:ttin .4s cubic-bezier(.2,.9,.3,1) both,ttout .5s 2.1s both;white-space:nowrap;max-width:92vw;overflow:hidden;text-overflow:ellipsis;
+}
+.tt.warn{border-color:rgba(255,110,80,.35);color:#ffbdab}
+.tt.gold{border-color:rgba(242,205,123,.34);color:#f2cd7b}
+@keyframes ttin{from{opacity:0;transform:translateY(-10px) scale(.96)}to{opacity:1;transform:none}}
+@keyframes ttout{to{opacity:0;transform:translateY(-8px)}}
+
+/* ===== 开场 / 结束 ===== */
+#intro,#over{position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:30px 26px;text-align:center;transition:opacity .9s,visibility .9s}
+#intro{background:
+  radial-gradient(ellipse 74% 42% at 50% 46%,rgba(3,5,11,.9),rgba(3,5,11,.52) 52%,rgba(3,5,11,0) 76%),
+  radial-gradient(circle at 50% 45%,rgba(6,12,24,.22),rgba(2,4,10,.9) 92%)}
+#over{background:radial-gradient(circle at 50% 45%,rgba(9,18,34,.9),rgba(3,5,11,.985) 72%);visibility:hidden;opacity:0}
+#over.show{visibility:visible;opacity:1}
+#intro.hide{opacity:0;visibility:hidden}
+.ttl{font-size:clamp(34px,10.5vw,62px);letter-spacing:.2em;margin:0;font-weight:600;
+  background:linear-gradient(180deg,#fbf3dd,#f2cd7b 45%,#a8823f);-webkit-background-clip:text;background-clip:text;color:transparent;
+  text-shadow:0 0 60px rgba(242,205,123,.16)}
+.sub{font-size:10.5px;letter-spacing:.5em;color:#7d8ea6;margin-top:12px}
+.quote{font-size:14.5px;line-height:2;color:#9dafc6;max-width:340px;margin-top:34px}
+.quote em{color:#f2cd7b;font-style:normal}
+.diffLab{margin-top:14px}
+.picklab{margin-top:30px;font-size:10.5px;letter-spacing:.34em;color:#7f92a9}
+.swhint{margin-left:10px;letter-spacing:.06em;color:#5c708a;font-size:10px}
+.picksWrap{-webkit-mask-image:linear-gradient(90deg,#000 86%,rgba(0,0,0,0));mask-image:linear-gradient(90deg,#000 86%,rgba(0,0,0,0));position:relative;width:min(560px,92vw);margin-top:11px}
+.picksWrap::after{content:'';position:absolute;top:0;right:0;bottom:9px;width:44px;pointer-events:none;border-radius:0 12px 12px 0;background:linear-gradient(90deg,rgba(4,8,16,0),rgba(4,8,16,.86));transition:opacity .3s}
+.picksWrap.end::after{opacity:0}
+.picks{display:flex;gap:7px;overflow-x:auto;overflow-y:hidden;width:100%;
+  padding:3px 2px 9px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.picks::-webkit-scrollbar{display:none}
+.pick{flex:none;min-width:108px;padding:9px 12px 10px;border-radius:13px;text-align:left;cursor:pointer;
+  border:1px solid rgba(172,212,255,.13);background:rgba(150,190,240,.045);color:#c9d8ea;
+  font-family:inherit;transition:.2s}
+.pick .n{display:block;font-size:13px;letter-spacing:.08em;color:#e4eefa}
+.pick .d{display:block;font-size:10px;color:#7f92a9;margin-top:3px;letter-spacing:.05em}
+.pick.on{border-color:rgba(242,205,123,.55);background:linear-gradient(180deg,rgba(242,205,123,.16),rgba(120,90,40,.07));
+  box-shadow:0 6px 22px rgba(242,205,123,.13),inset 0 1px 0 rgba(255,255,255,.1)}
+.pick.on .n{color:#f6e2b4}
+.pick.on .d{color:#c0a877}
+.diffs{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-top:10px;width:min(560px,92vw);padding:0 2px;box-sizing:border-box}
+.dif{min-width:0;padding:8px 8px 9px;border-radius:11px;cursor:pointer;font-family:inherit;
+  border:1px solid rgba(172,212,255,.13);background:rgba(150,190,240,.04);color:#c3d4e8;transition:.2s}
+.dif .dn{display:block;font-size:12.5px;letter-spacing:.14em}
+.dif .dd{display:block;font-size:9.5px;color:#74859c;margin-top:3px;letter-spacing:.03em;line-height:1.35}
+.dif.on{border-color:rgba(242,205,123,.55);background:linear-gradient(180deg,rgba(242,205,123,.16),rgba(120,90,40,.06));color:#f6e2b4}
+.dif.on .dd{color:#bda87a}
+.seedline{margin-top:20px;font-size:12.5px;color:#7f92a9;letter-spacing:.1em}
+.seedline b{color:#dfe9f7;font-weight:400;letter-spacing:.14em}
+.seedline.trait{margin-top:6px;font-size:11.5px}
+.seedline.trait b{color:#f2cd7b;letter-spacing:.06em}
+.btn{
+  margin-top:34px;padding:13px 40px;border-radius:99px;cursor:pointer;font-family:inherit;font-size:15px;letter-spacing:.3em;
+  color:#0a1120;background:linear-gradient(180deg,#f7e2b2,#e0b866);border:none;
+  box-shadow:0 12px 34px rgba(242,205,123,.2),inset 0 1px 0 rgba(255,255,255,.5);transition:.24s;
+}
+.btn:active{transform:scale(.97)}
+.btn.ghost{background:transparent;color:#b9cbe2;border:1px solid rgba(172,212,255,.2);box-shadow:none;margin-top:12px;font-size:13px;padding:11px 30px}
+.footnote{margin-top:22px;font-size:10.5px;color:#4f5f76;letter-spacing:.16em;line-height:1.9}
+#over h2{font-size:clamp(26px,8vw,40px);letter-spacing:.24em;margin:0;font-weight:400}
+#over .res{color:#f2cd7b}
+#over .res.bad{color:#ff7a63}
+#over .rankTag{font-size:13px;letter-spacing:.18em;color:#8ea3bc}
+#over .rankTag b{font-size:26px;color:#f2cd7b;letter-spacing:0;vertical-align:-2px;margin:0 4px}
+#over .nrTag{font-size:10.5px;letter-spacing:.16em;color:#6f839d}
+#over .ovbtns{display:flex;flex-direction:column;align-items:center;gap:10px;margin-top:6px}
+#over .arch{margin-top:16px;font-size:10.5px;letter-spacing:.06em;color:#7f92a9;line-height:1.95;max-width:320px}
+#over .arch b{color:#dfe9f7;font-weight:400}
+#over .lines{margin-top:22px;font-size:13px;line-height:2.1;color:#93a5bd;max-width:330px}
+@media (max-width:560px){
+  .hi .v{font-size:13.5px}
+  .hi .k{font-size:8.6px;letter-spacing:.16em}
+  .hi .k .lvp{font-size:7.8px}
+  .hi .k .dv{display:none}
+  .lvhint .u1{display:block}
+  .lvhint .u2{display:block;margin:2px 0 0;font-size:9px}
+  .hud-inner{padding:8px 11px 6px;border-radius:13px}
+  .expo .ctl{font-size:9px;padding-left:7px}
+  .expo .ex-tag{display:none}
+  .stats{grid-template-columns:repeat(2,1fr);gap:5px}
+  .st{padding:6px 8px}
+  .st .v{font-size:12.5px}
+  .lvhint{font-size:10px;padding:7px 9px}
+  .sh-pl{min-width:104px;min-height:104px;width:104px;height:104px;margin-right:12px}
+  .sh-pl canvas{width:104px;height:104px}
+  .sh-name{font-size:19px}
+  .acts{gap:6px}
+  .acts .act{flex:1 1 calc(50% - 3px)}
+}
+@media (max-height:640px){
+  .quote{margin-top:22px;font-size:13px}
+  .ttl{font-size:clamp(30px,9vw,44px)}
+  .btn{margin-top:24px}
+}
+</style>
+</head>
+<body>
+<canvas id="sky"></canvas>
+<canvas id="galaxy"></canvas>
+
+<header id="hud">
+  <div class="hud-inner">
+    <div class="hud-row">
+      <div class="hi"><span class="k">纪元<em class="dv" id="hDiff"></em></span><span class="v mono" id="hTurn">000</span></div>
+      <div class="hi"><span class="k">物质</span><span class="v mono" id="hMatter">0</span></div>
+      <div class="hi"><span class="k">能量</span><span class="v mono" id="hEnergy">0</span></div>
+      <div class="hi lv" id="hLvBox" title="点一下科研升级，解锁更强武器">
+        <span class="k">文明<i class="lvp" id="hLvProg">科研 0%</i></span>
+        <span class="v gold" id="hLevel">Ⅰ 萌芽</span>
+        <i class="lvbar"><b id="hLvBar"></b></i>
+      </div>
+    </div>
+    <div class="expo">
+      <span class="k">暴露</span>
+      <div class="bar"><i id="hExpBar"></i></div>
+      <span class="v mono" id="hExp">0</span>
+      <i class="ex-tag" id="hExpTag">静默</i>
+      <span class="ctl mono" id="hCtl">—</span>
+    </div>
+    <div class="tick"><i id="tickBar"></i></div>
+    <div class="goal" id="hGoal"></div>
+  </div>
+</header>
+
+<div id="tools">
+  <button class="tb" id="btnResearch" title="科研升级">↑</button>
+  <button class="tb" id="btnDeter" title="威慑广播：暴露 45 以上可让弱小的文明低头">◈</button>
+  <button class="tb" id="btnNext" title="立即结束本回合">⏭</button>
+  <button class="tb" id="btnPause" title="暂停">❙❙</button>
+  <button class="tb" id="btnLog" title="日志">≡</button>
+  <button class="tb" id="btnHelp" title="规则速查">?</button>
+</div>
+
+<div id="logPanel"><div class="inner">
+  <div class="ph"><span>银河纪事</span><button class="lg-x" id="logClose">✕ 关闭</button></div>
+  <div id="logList"></div>
+</div></div>
+
+<div id="rulePanel"><div class="inner">
+  <div class="ph"><span>规则速查 · 本局数值</span><button class="lg-x" id="ruleClose">✕ 关闭</button></div>
+  <div id="ruleBody"></div>
+</div></div>
+
+<div id="toast"></div>
+
+<div class="legend">
+  <div class="li"><span class="dot d1"></span>你的星系</div>
+  <div class="li"><span class="dot d2"></span>其他文明</div>
+  <div class="li"><span class="dot d3"></span>未探测</div>
+</div>
+
+<aside id="sheet"><div class="sheet-in">
+  <div class="sh-top">
+    <div class="sh-pl"><canvas id="sPlanet" width="192" height="192"></canvas></div>
+    <div class="sh-tx">
+      <h2 class="sh-name" id="sName">—</h2>
+      <div class="sh-sub" id="sSub">—</div>
+    </div>
+    <button class="sh-close" id="sClose"><i>✕</i>返回星图</button>
+  </div>
+  <div class="civmeta" id="sMeta"></div>
+  <div class="stats" id="sStats"></div>
+  <div class="bodies" id="sBodies"></div>
+  <div class="lvhint" id="sUnlock"></div>
+  <div class="acts" id="sActs"></div>
+</div></aside>
+
+<div id="intro">
+  <h1 class="ttl">黑暗森林</h1>
+  <div class="sub">GALAXY · CAMPAIGN</div>
+  <p class="quote">宇宙是一座黑暗森林，每个文明都是带枪的猎人。<br>你唯一的选择，是<em>先开枪</em>。</p>
+  <div class="picklab">选择你的文明<span class="swhint">左右滑动 ›</span></div>
+  <div class="picksWrap" id="picksWrap"><div class="picks" id="picks"></div></div>
+  <div class="picklab diffLab">难度<span class="swhint">影响初始资源与敌方侵略性</span></div>
+  <div class="diffs" id="diffs"></div>
+  <div class="seedline">你的文明 <b id="seedCiv">—</b> 苏醒于 <b id="seedHome">—</b></div>
+  <div class="seedline">星图种子 <b id="seedNo">—</b> · 同一种子 = 同一张星图</div>
+  <div class="seedline trait"><b id="seedTrait">—</b></div>
+  <button class="btn" id="btnStart">以 人类文明 开始</button>
+  <button class="btn ghost" id="btnRandomCiv">随机文明</button>
+  <button class="btn ghost" id="btnDaily">今日银河 · 固定星图</button>
+  <button class="btn ghost" id="btnResume" style="display:none">继续上一局 · 纪元 <b id="resumeTurn">—</b></button>
+  <div class="footnote">单指拖动 转动星河 · 双指或滚轮 缩放<br>轻点星球 展开指令</div>
+</div>
+
+<div id="over">
+  <h2 id="overTtl">—</h2>
+  <div class="lines" id="overLines"></div>
+  <div class="arch" id="overArch"></div>
+  <div class="ovbtns">
+    <button class="btn" id="btnAgain">重建宇宙</button>
+    <button class="btn ghost" id="btnSame">同图重开 · 同种子</button>
+    <button class="btn ghost" id="btnEcho">文明残响 · 继承记忆再战</button>
+    <button class="btn ghost" id="btnShare">复制战绩</button>
+    <button class="btn ghost" id="btnWipe">清除本地档案</button>
+  </div>
+</div>
+
+<script>
+(function(){
+'use strict';
+
+/* ================= 工具 ================= */
+const rnd=(a,b)=>a===undefined?Math.random():a+(Math.random())*(b-a);
+const rndi=(a,b)=>Math.floor(a+Math.random()*(b-a+1));
+const pick=a=>a[(Math.random()*a.length)|0];
+const clamp=(v,a,b)=>v<a?a:(v>b?b:v);
+const TAU=Math.PI*2;
+
+const cv=document.getElementById('galaxy');
+const ctx=cv.getContext('2d');
+const skyCv=document.getElementById('sky');
+const sctx=skyCv.getContext('2d');
+
+let W=0,H=0,DPR=1,RS=1;   // RS = 自适应渲染分辨率（帧率低时自动降，减轻 fill-rate）
+
+/* ================= 常量 ================= */
+const TURN_SEC=4.4;
+const ROMAN=['Ⅰ','Ⅱ','Ⅲ','Ⅳ','Ⅴ','Ⅵ','Ⅶ','Ⅷ','Ⅸ','Ⅹ','Ⅺ','Ⅻ'];
+const LV_NAME=['','萌芽','行星','恒星','星系','歌者'];
+/* 文明等级 = 科技等级：决定你能造什么武器，并直接提升全境产能与掩体上限 */
+const LV_UNLOCK={
+  1:'升到 Ⅱ 级解锁：恒星耀斑 · 光粒打击 · 智子封锁',
+  2:'升到 Ⅲ 级解锁：二向箔 · 光速黑域 · 广播坐标',
+  3:'升到 Ⅳ 级解锁：人造奇点 · 真空衰变',
+  4:'升到 Ⅴ 级：歌者的门槛，全谱武器开放'
+};
+function lvBoost(){ return 1+0.14*((S.level||1)-1); }
+function lvFortCap(){ return 300+45*((S.level||1)-1); }
+function fortCapOf(t){ return (S.homeId!=null&&t.id===S.homeId)? lvFortCap() : 28+((t.level||1)*12); }
+function researchProgress(){
+  if((S.level||1)>=5) return 100;
+  const rc=researchCost();
+  return Math.round(clamp(Math.min(S.matter/rc.m,S.energy/rc.e),0,1)*100);
+}
+const CIVN=['歌者','归零者','牧星人','掩体者','铁幕','群鸦','灰域','镜渊','长夜','回声','沙漏','寒武','潮汐','玻璃海','拾荒者','静默者','钟摆','残响','巡天','守夜','流火','孤舟','青荧'];
+const CIVS=['文明','联合体','议团','教团','氏族','集群','母巢','帝国','议会','同盟'];
+
+/* 真实恒星系目录：名称 · 距离(光年) · 光谱 · 主要天体 · 文明 · 初始等级 · 是否可作为出生文明 */
+/* 距离与天体取自实际天文观测（部分系外行星为候选确认） */
+const CATALOG=[
+['太阳系',0.00,'G2V',['水星','金星','地球','火星','木星','土星','天王星','海王星'],'人类文明',1,1],
+['比邻星',4.24,'M5.5Ve',['比邻星b','比邻星c','比邻星d'],'比邻文明',1,1],
+['半人马座α',4.37,'G2V+K1V',['α Cen Bb（候选）'],'三体文明',2,1],
+['巴纳德星',5.96,'M4V',['巴纳德b'],'巴纳德文明',1,1],
+['卢曼16',6.50,'L7.5+T0.5',['无行星'],null,1,0],
+['沃尔夫359',7.86,'M6V',['沃尔夫359b','沃尔夫359c'],'沃尔夫文明',1,0],
+['拉兰德21185',8.30,'M2V',['拉兰德21185b','c','d'],'拉兰德文明',2,0],
+['天狼星',8.60,'A1V+DA',['天狼星B（白矮星）'],'天狼文明',3,1],
+['鲁坦星',8.73,'M3.5V',['鲁坦b','鲁坦c'],'鲁坦文明',1,0],
+['罗斯154',9.69,'M3.5V',['罗斯154b'],'罗斯文明',1,0],
+['罗斯248',10.30,'M5.5V',['无行星'],null,1,0],
+['天苑四',10.50,'K2V',['天苑四b'],'天苑文明',2,1],
+['拉卡伊9352',10.70,'M1.5V',['拉卡伊9352b','c','d'],'拉卡伊文明',1,0],
+['格利泽887',10.70,'M1V',['格利泽887b','格利泽887c'],'格利泽文明',2,0],
+['罗斯128',11.00,'M4V',['罗斯128b'],'罗斯文明',1,0],
+['DX巨蟹座',11.30,'M6.5V',['无行星'],null,1,0],
+['斯特鲁维2398',11.30,'M3V',['无行星'],null,1,0],
+['天鹅座61',11.40,'K5V+K7V',['天鹅座61b','天鹅座61c'],'天鹅文明',2,0],
+['南河三',11.46,'F5IV-V',['南河三B（白矮星）'],'南河文明',3,0],
+['格利泽15A',11.60,'M1V',['无行星'],null,1,0],
+['格鲁姆布里奇34',11.60,'M1.5V',['格鲁姆布里奇34Ab','格鲁姆布里奇34Ac'],null,2,0],
+['印第安座ε',11.87,'K5V',['印第安ε Ab'],'印第安文明',1,0],
+['天仓五',11.90,'G8V',['天仓五e','天仓五f','天仓五g','天仓五h'],'天仓文明',2,1],
+['鲸鱼座τ',11.90,'G8V',['鲸鱼τb','鲸鱼τc','鲸鱼τd','鲸鱼τe'],'鲸鱼文明',2,0],
+['蒂加登星',12.50,'M7V',['蒂加登b','蒂加登c'],'蒂加登文明',1,1],
+['卡普坦星',12.80,'M1V',['卡普坦b','卡普坦c'],'卡普坦文明',1,0],
+['拉卡伊8760',12.90,'K7V',['尘埃盘（无行星）'],null,1,0],
+['沃尔夫1061',13.80,'M3V',['沃尔夫1061b','沃尔夫1061c','沃尔夫1061d'],'沃尔夫文明',2,0],
+['格利泽1',14.20,'G8V',['无行星'],null,1,0],
+['格利泽674',14.80,'M3V',['格利泽674b','c','d'],'格利泽文明',2,0],
+['格利泽687',14.80,'M3V',['无行星'],null,1,0],
+['格利泽166',15.30,'M4.5V',['无行星'],null,1,0],
+['格利泽876',15.30,'M4V',['格利泽876b','c','d','e'],'格利泽文明',2,0],
+['格利泽832',16.10,'M1V',['格利泽832b','格利泽832c'],'格利泽文明',1,0],
+['格利泽682',16.30,'M4V',['格利泽682b','格利泽682c'],'格利泽文明',1,0],
+['波江座40',16.30,'K1V',['尘埃盘（无行星）'],'波江文明',2,0],
+['蛇夫座70',16.60,'K0V',['蛇夫70b','蛇夫70c'],'蛇夫文明',2,0],
+['牛郎星',16.70,'A7V',['无行星'],'河鼓文明',3,0],
+['格利泽526',17.40,'M1.5V',['无行星'],null,1,0],
+['格利泽445',17.60,'M4V',['无行星'],null,1,0],
+['格利泽3323',17.70,'M4V',['格利泽3323b','c'],'格利泽文明',1,0],
+['天蝎座18',18.70,'K5V',['无行星'],'天蝎文明',1,0],
+['格利泽229',18.80,'M1V',['格利泽229b'],'格利泽文明',2,0],
+['格利泽570',19.30,'K4V',['格利泽570b','格利泽570c'],'格利泽文明',1,0],
+['HD20794',19.70,'G8V',['HD20794b','HD20794c','HD20794d'],null,2,0],
+['格利泽399',19.80,'M4V',['无行星'],null,1,0],
+['孔雀座δ',19.90,'G8IV',['孔雀δb','c','d','e'],'孔雀文明',2,0],
+['格利泽581',20.40,'M3V',['格利泽581b','c','d','e','f','g'],'格利泽文明',2,1],
+['格利泽625',21.10,'M1V',['无行星'],null,1,0],
+['格利泽880',22.40,'M1.5V',['格利泽880b'],null,2,0],
+['格利泽667C',23.60,'M1V',['格利泽667Cb','c','f','e','d','g'],'格利泽文明',2,0],
+['格利泽514',24.90,'M1V',['格利泽514b'],'格利泽文明',1,0],
+['织女星',25.00,'A0V',['尘埃盘（无行星）'],'织女文明',3,1],
+['北落师门',25.10,'A3V',['北落师门b'],'北落文明',3,1],
+['格利泽393',26.50,'M2V',['格利泽393b'],'格利泽文明',1,0],
+['HD192310',28.80,'K3V',['HD192310b','HD192310c'],null,2,0],
+['HD102365',30.10,'G2V',['HD102365b'],null,2,0],
+['格利泽357',30.70,'M2.5V',['格利泽357b','c','d'],'格利泽文明',2,0],
+['格利泽176',30.90,'M2V',['格利泽176b','c','d'],'格利泽文明',2,0],
+['格利泽367',31.00,'M1V',['格利泽367b','格利泽367c'],'格利泽文明',1,0],
+['格利泽436',32.10,'M2.5V',['格利泽436b'],'格利泽文明',2,0],
+['格利泽649',33.70,'M1.5V',['格利泽649b'],'格利泽文明',1,0],
+['北河三',33.80,'K0III',['北河三b'],'北河文明',3,0],
+['格利泽86',35.20,'K1V',['格利泽86b'],'格利泽文明',2,0],
+['五帝座一',35.90,'A3V',['无行星'],'五帝文明',2,0],
+['格利泽740',36.30,'M1V',['无行星'],null,1,0],
+['HD85512',36.40,'K5V',['HD85512b'],null,2,0],
+['大角星',36.70,'K1.5III',['无行星'],'大角文明',3,0],
+['罗斯508',36.90,'M4.5V',['罗斯508b'],'罗斯文明',1,0],
+['TRAPPIST-1',40.70,'M8V',['TRAPPIST-1b','c','d','e','f','g','h'],'七子文明',2,1],
+['巨蟹座55',40.90,'G8V',['55 Cnc b','55 Cnc c','55 Cnc d','55 Cnc e'],'巨蟹文明',2,0],
+['HD1461',41.00,'G1V',['HD1461b'],null,2,0],
+['格利泽1132',41.00,'M4.5V',['格利泽1132b'],null,1,0],
+['HD40307',42.00,'K2.5V',['HD40307b','HD40307c','HD40307d','HD40307e'],null,2,0],
+['五车二',42.90,'G8III+G8III',['无行星'],'五车文明',3,0],
+['仙女座υ',44.20,'F8V',['υ And b','υ And c','υ And d'],'仙女文明',3,0],
+['格利泽1214',48.80,'M4.5V',['格利泽1214b'],'格利泽文明',2,0],
+['卡斯特',49.00,'A1V',['无行星'],'卡斯特文明',2,0],
+['格利泽317',49.90,'M3.5V',['格利泽317b','格利泽317c'],'格利泽文明',1,0],
+['牧夫座τ',49.90,'F7V',['τ Boo b'],'牧夫文明',3,0],
+['飞马座51',50.90,'G2IV',['51 Peg b'],'飞马文明',2,0],
+['HD154088',56.20,'K0V',['HD154088b'],null,2,0],
+['时钟座ι',56.20,'G0Vp',['时钟ιb'],'时钟文明',2,0],
+['格利泽504',57.60,'G0V',['格利泽504b'],'格利泽文明',2,0],
+['处女座70',59.00,'G4V',['70 Vir b'],'处女文明',2,0],
+['武仙座14',59.00,'G0V',['14 Her b'],'武仙文明',2,0],
+['HD189733',64.50,'K2V',['HD189733b'],null,3,0],
+['毕宿五',65.30,'K5III',['毕宿五b（候选）'],'毕宿文明',4,0],
+['娄宿三',65.90,'K2III',['无行星'],'娄宿文明',3,0],
+['天鹅座16',70.00,'G2V',['16 Cyg Bb'],'天鹅文明',2,0],
+['轩辕十四',79.30,'B8IV',['无行星'],'轩辕文明',4,0],
+['壁宿二',97.00,'B8IV',['无行星'],'壁宿文明',3,0]
+];
+
+/* ================= 状态 ================= */
+const S={
+  phase:'intro', paused:false,
+  turn:0, timer:0,
+  matter:0, energy:0, exposure:0, level:1,
+  stars:[], links:[], adj:[],
+  effects:[], parts:[],
+  selected:null, dist:[],
+  cd:{}, log:[],
+  homeId:0, civName:'人类文明', wmName:'', pickName:'太阳系',
+  singer:0, singerArmed:false, singerTarget:null,
+  kills:0, turnKills:0,
+  quest:null, questBase:{}, colCount:0, reconCount:0, threatIds:null,
+  seed:(Date.now()%900000)+1, echo:false, daily:false
+};
+const DIFFS=[
+  {n:'简单', tip:'资源宽裕 · 文明迟缓', m:300,e:240, inc:1.32, grow:0.55, atk:0.50, exp:0.62, sAt:90, sClear:56, col:3, cap:4, foilMax:2},
+  {n:'一般', tip:'标准黑暗森林', m:210,e:165, inc:1.00, grow:1.00, atk:1.00, exp:1.00, sAt:72, sClear:42, col:2, cap:5, foilMax:4},
+  {n:'困难', tip:'资源收紧 · 邻邦激进', m:150,e:120, inc:0.86, grow:1.55, atk:1.65, exp:1.26, sAt:60, sClear:36, col:1, cap:5, foilMax:5},
+  {n:'地狱', tip:'开枪即招歌者', m:110,e:86, inc:0.72, grow:2.05, atk:2.30, exp:1.55, sAt:48, sClear:28, col:1, cap:5, foilMax:7}
+];
+function diffCfg(){ return DIFFS[S.diff==null?1:S.diff]; }
+
+/* ================= 暴露分级：让“被谁听见”变成可读的风险 ================= */
+const EXPO_STAGE=[
+  {n:'静默', d:'噪声里没人回头', c:'#7ee0b8'},
+  {n:'回声', d:'附近的猎手开始侧耳', c:'#f2cd7b'},
+  {n:'警告', d:'歌者的清单正在翻页', c:'#ff9f6b'},
+  {n:'巡猎', d:'它已经在路上', c:'#ff6a52'}
+];
+/* 四级状态阈值随难度缩放：巡猎线 = 当前难度的 sAt，警告 = 0.92×，回声 = 0.55×
+   解除线 sClear 是独立的“取消巡猎”线，不参与四级划分 */
+function expoLines(){
+  const c=diffCfg(), a=c.sAt;
+  return {clear:c.sClear, hunt:a, warn:Math.round(a*0.92), echo:Math.round(a*0.55)};
+}
+function expoStage(){
+  const e=S.exposure||0, L=expoLines();
+  return e>=L.hunt?3:e>=L.warn?2:e>=L.echo?1:0;
+}
+/* 归顺判定的唯一公式：等级差 / 仇恨 / 你的暴露 / 航程 / 掩体厚度 */
+function subdueRate(t,kind){
+  const d=(S.level||1)-(t.level||1);
+  let p=0.40+0.13*d;
+  p-=Math.max(0,(t.grudge||0)-2)*0.03;
+  p-=(S.exposure||0)/100*0.16;
+  p-=Math.min(0.12,(lyTo(t)||0)/500);
+  if((t.defense||0)<30) p+=0.10;
+  if(kind==='stamp') p+=0.08;
+  if(S.trait&&S.trait.k==='mind') p+=0.10;
+  return clamp(p,0.08,0.94);
+}
+/* ---- 可复现银河：同种子 = 同一张星图 ---- */
+function mkmul(seed){
+  let a=(seed>>>0)||1;
+  return function(){
+    a|=0; a=a+0x6D2B79F5|0;
+    let t=Math.imul(a^a>>>15,1|a);
+    t=t+Math.imul(t^t>>>7,61|t)^t;
+    return ((t^t>>>14)>>>0)/4294967296;
+  };
+}
+function withSeed(seed,fn){
+  const old=Math.random; Math.random=mkmul(seed);
+  try{ return fn(); } finally{ Math.random=old; }
+}
+
+/* ---- 文明档案：跨局保留的元进度（只做图鉴/成就，不给永久数值） ---- */
+function loadArch(){
+  let a={runs:0,wins:0,best:0,discovered:{},ach:{}};
+  try{ const raw=JSON.parse(localStorage.getItem('df_arch')||'{}')||{};
+    a=Object.assign(a,raw);
+    a.discovered=a.discovered||{}; a.ach=a.ach||{};
+  }catch(e){}
+  return a;
+}
+function saveArch(a){ try{ localStorage.setItem('df_arch',JSON.stringify(a)); }catch(e){} }
+const ACHS={
+  first_blood:{n:'第一次开枪',d:'抹掉第一个文明'},
+  vassal:{n:'不打而屈人之兵',d:'让一个文明归顺'},
+  decoy3:{n:'诱饵大师',d:'三次用诱饵掩盖坐标'},
+  survivor:{n:'二向箔幸存者',d:'被歌者盯上后活了下来'},
+  ruin3:{n:'废墟收集者',d:'殖民三座废墟'},
+  silent_win:{n:'静默胜利',d:'全程暴露不超过 40 并活到最后'},
+  winner:{n:'银河归于一',d:'赢得任意一局'},
+  atlas:{n:'银河测绘师',d:'图鉴收录 40 个星系'}
+};
+function achieve(id){
+  if(!ACHS[id]) return;
+  const a=loadArch();
+  if(a.ach[id]) return;
+  a.ach[id]=1; saveArch(a);
+  addLog('成就 · '+ACHS[id].n+'（'+ACHS[id].d+'）','gold');
+  toast('成就解锁 · '+ACHS[id].n,'gold');
+}
+function discover(s){
+  if(!s||!s.name) return;
+  const a=loadArch();
+  if(a.discovered[s.name]) return;
+  a.discovered[s.name]=1;
+  saveArch(a);
+  if(Object.keys(a.discovered).length>=40) achieve('atlas');
+}
+
+
+const MAX_LY=Math.max.apply(null,CATALOG.map(e=>e[1]))||65.3;
+const cam={yaw:-0.55, tilt:0.62, zoom:1, tyaw:-0.55, ttilt:0.62, tzoom:1, spin:0};
+const CAM_HEX_OFF=Math.PI/6;
+let yawVel=0, userInteracted=false;
+let now=0, lastT=0;
+let cx=0, cy=0;
+
+/* ================= 尺寸 ================= */
+function resize(){
+  DPR=Math.min(2,window.devicePixelRatio||1)*RS;
+  W=window.innerWidth; H=window.innerHeight;
+  [cv,skyCv].forEach(c=>{c.width=Math.round(W*DPR);c.height=Math.round(H*DPR);});
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  sctx.setTransform(DPR,0,0,DPR,0,0);
+  cx=W/2; cy=H*0.47;
+  buildSky();
+  if(S.phase==='intro'){ cam.tzoom=fitZoom(); cam.zoom=cam.tzoom; }
+}
+
+function fitZoom(){ return clamp(Math.min(W*0.62,H*0.70)/520,0.40,1.20); }
+
+/* ================= 星空底 ================= */
+let skyCanvas=null;
+function buildSky(){
+  const c=document.createElement('canvas');
+  c.width=W; c.height=H;
+  const g=c.getContext('2d');
+  const bg=g.createRadialGradient(W*0.5,H*0.45,0,W*0.5,H*0.45,Math.max(W,H)*0.95);
+  bg.addColorStop(0,'#08101f');
+  bg.addColorStop(0.45,'#050a15');
+  bg.addColorStop(1,'#020408');
+  g.fillStyle=bg; g.fillRect(0,0,W,H);
+
+  // 星云
+  const neb=[
+    {x:.30,y:.38,r:.46,c:'70,120,190',a:.16},
+    {x:.72,y:.60,r:.42,c:'86,70,165',a:.14},
+    {x:.55,y:.30,r:.34,c:'40,120,150',a:.10},
+    {x:.18,y:.72,r:.36,c:'120,80,140',a:.10},
+    {x:.86,y:.28,r:.30,c:'60,100,170',a:.09}
+  ];
+  neb.forEach(n=>{
+    const R=Math.max(W,H)*n.r;
+    const rg=g.createRadialGradient(W*n.x,H*n.y,0,W*n.x,H*n.y,R);
+    rg.addColorStop(0,'rgba('+n.c+','+n.a+')');
+    rg.addColorStop(0.45,'rgba('+n.c+','+(n.a*0.42)+')');
+    rg.addColorStop(1,'rgba('+n.c+',0)');
+    g.fillStyle=rg; g.fillRect(0,0,W,H);
+  });
+
+  // 静止星点
+  const n=Math.round(W*H/5200);
+  for(let i=0;i<n;i++){
+    const x=Math.random()*W,y=Math.random()*H;
+    const r=Math.random()*1.25+.18;
+    const a=Math.random()*0.5+0.12;
+    g.fillStyle='rgba('+(200+Math.random()*55|0)+','+(212+Math.random()*43|0)+',255,'+a.toFixed(3)+')';
+    g.beginPath();g.arc(x,y,r,0,TAU);g.fill();
+  }
+  skyCanvas=c;
+}
+
+/* ================= 银河生成 ================= */
+function mkStar(x,y,z,idx){
+  return {
+    id:idx, x, y, z,
+    name:'', civ:null, owner:null, vassal:false,
+    level:0, pop:0, hostility:0.5,
+    defense:0, state:'alive',
+    known:false, ph:rnd(0,TAU), hue:200,
+    ly:0, sp:'', pl:[], pick:0,
+    _sx:0,_sy:0,_d:0,_sc:1, seed:Math.random()*1000
+  };
+}
+function genGalaxy(){
+  const stars=[]; let id=0;
+  const GA=Math.PI*(3-Math.sqrt(5)); // 黄金角，自然避免堆叠
+  const jitterA=rnd(-0.06,0.06), jitterR=rnd(-2,2);
+  const civPool=CIVN.slice();
+
+  CATALOG.forEach((e,i)=>{
+    const [nm, ly, sp, pl, civ, lv, canPick]=e;
+    // 半径按真实光年线性映射，方位用黄金角铺开，z 轴略带起伏 => 真 3D 云团
+    const ang=i*GA+jitterA+ (i%2?0.12:-0.12);
+    // 半径按真实光年做幂次压缩：近距离星系不至于全挤在核心，远距离仍在外围
+    const r=(56+Math.pow(ly/MAX_LY,0.72)*450+jitterR)*rnd(0.97,1.03);
+    const st=mkStar(Math.cos(ang)*r, Math.sin(ang)*r, rnd(-1,1)*Math.min(34, 10+ly*0.42), id++);
+    st.name=nm; st.ly=ly; st.sp=sp; st.pl=pl.slice(); st.pick=canPick;
+    st.ang=Math.atan2(st.y,st.x);
+    st.level=lv;
+    // 大约每九颗星里留一颗是无文明的处女星系：殖民才有对象，地图也不会一开局就被占满
+    const barren=(i%9===4)&&nm!==(S.pickName||'太阳系');
+    if(barren){
+      st.civ=null; st.level=0; st.pop=0; st.defense=0; st.hue=206;
+    }else if(civ){ st.civ=civ; st.pop=rndi(16,34)*lv; st.defense=10+lv*15; }
+    else { st.civ=pick(civPool)+pick(['文明','联合体','氏族','集群']); st.pop=rndi(16,30)*lv; st.defense=10+lv*15; }
+    st.hostility=rnd(0.3,1);
+    st.temper=rndi(0,3);              // 0 扩张 1 猎手 2 隐匿 3 技术
+    st.aggro=clamp(rnd(0.2,0.9)+(st.temper===1?0.22:0)-(st.temper===2?0.28:0),0.08,1);
+    st.grudge=0; st.cursed=0; st.truce=0;
+    st.hue=lv===1?198:lv===2?176:lv===3?150:32;
+    stars.push(st);
+  });
+  S.stars=stars;
+
+  // 航道：最近 3 邻（3D 距离），阈值保证外围也有连接
+  const links=[]; const adj=stars.map(()=>[]);
+  for(let i=0;i<stars.length;i++){
+    const cand=[];
+    for(let j=0;j<stars.length;j++){
+      if(i===j) continue;
+      const dx=stars[i].x-stars[j].x, dy=stars[i].y-stars[j].y, dz=(stars[i].z-stars[j].z)*2.0;
+      cand.push([j,Math.hypot(dx,dy,dz)]);
+    }
+    cand.sort((a,b)=>a[1]-b[1]);
+    for(let k=0;k<4;k++){
+      const [j,d]=cand[k];
+      if(d>150) continue;
+      if(adj[i].indexOf(j)<0){adj[i].push(j);adj[j].push(i);links.push([i,j]);}
+    }
+  }
+  // 兜底：任何孤立星都连上最近的一颗，保证整张银河连通（否则会有永远打不到的残党）
+  for(let i=0;i<stars.length;i++){
+    if(adj[i].length) continue;
+    let bj=-1,bd=Infinity;
+    for(let j=0;j<stars.length;j++){
+      if(i===j) continue;
+      const dd=Math.hypot(stars[i].x-stars[j].x,stars[i].y-stars[j].y);
+      if(dd<bd){ bd=dd; bj=j; }
+    }
+    if(bj>=0&&adj[i].indexOf(bj)<0){ adj[i].push(bj); adj[bj].push(i); links.push([i,bj]); }
+  }
+  S.links=links; S.adj=adj;
+  S.effects=[]; S.parts=[];
+
+  // 玩家母星：开局所选文明（默认太阳系地球）
+  let home=stars.find(x=>x.name===(S.pickName||'太阳系'))||stars[0];
+  S.homeId=home.id;
+  home.civ=S.civName; home.level=1; home.owner='me'; home.vassal=false;
+  home.pop=120; home.defense=130; home.known=true; home.hue=42;
+
+  // 初始两颗据点：母星最近的、且有间距的邻居
+  const near=adj[home.id].slice().sort((a,b)=>{
+    return Math.hypot(stars[a].x-home.x,stars[a].y-home.y)-Math.hypot(stars[b].x-home.x,stars[b].y-home.y);
+  }).filter(j=>Math.hypot(stars[j].x-home.x,stars[j].y-home.y)>34).slice(0,diffCfg().col);
+  near.forEach(j=>{
+    const su=stars[j];
+    su.civ=(S.civName||'人类文明')+'分支'; su.level=1;
+    su.owner='me'; su.vassal=false; su.pop=40; su.defense=20; su.hue=42;
+  });
+  // 开局测绘：母星一跳之内的航道全部点亮，落地即可选目标殖民
+  adj[home.id].forEach(j=>{ stars[j].known=true; });
+
+  document.getElementById('seedHome').textContent=home.name+(home.ly<0.01?' · 即本星系':' · 距地球 '+home.ly.toFixed(2)+' 光年');
+  document.getElementById('seedCiv').textContent=S.civName;
+
+  computeDist();
+  buildGlow();
+}
+/* 以你的母星系为原点换算真实光年距离（方位角取自星图，余弦定理） */
+/* 到某星系的航程（跳）：不连通时用远征跳数 */
+function hopOf(s){
+  const d=S.dist[s.id];
+  return d===Infinity?(s.far||6):d;
+}
+function lyTo(s){
+  const h=S.stars[S.homeId];
+  if(!h||!s) return 0;
+  if(s.id===h.id) return 0;
+  const a=h.ly||0, b=s.ly||0;
+  const dth=(s.ang||0)-(h.ang||0);
+  return Math.sqrt(Math.max(0,a*a+b*b-2*a*b*Math.cos(dth)));
+}
+
+function proj(x,y,z){
+  const c=Math.cos(cam.yaw), s=Math.sin(cam.yaw);
+  const rx=x*c-y*s;
+  const ry=x*s+y*c;
+  const px=cx+rx*cam.zoom;
+  const py=cy+(ry*cam.tilt-z*0.78)*cam.zoom;
+  // 近大远小：让盘面有真正的纵深
+  const sc=clamp(1+ry*0.00046,0.72,1.34);
+  return [px,py,ry,sc];
+}
+
+/* ================= 回合 / 资源 ================= */
+/* 你的疆域：母星 + 殖民地 + 附庸 + 黑域（黑域算存续，但产率打折） */
+function ownedStars(){return S.stars.filter(s=>s.owner==='me'&&(s.state==='alive'||s.state==='dark'));}
+function income(){
+  let m=0,e=0;
+  ownedStars().forEach(s=>{
+    const base=s.id===S.homeId?3:(s.vassal?0.5:1);   // 母星 3 · 殖民地 1 · 附庸只交一半税
+    let mm=6+base*2.4, ee=5+base*2.0;
+    if(s.state==='dark'){ mm*=0.5; ee*=0.5; }        // 黑域：藏起来的代价是产率
+    m+=mm; e+=ee;
+  });
+  const k=diffCfg().inc*lvBoost();
+  return {m:Math.round(m*k),e:Math.round(e*k)};
+}
+function nextTurn(){
+  S.turn++;
+  const inc=income();
+  S.matter+=inc.m; S.energy+=inc.e;
+  S.exposure=Math.max(0,S.exposure-1);
+
+  // 冷却
+  for(const k in S.cd){ if(S.cd[k]>0) S.cd[k]--; }
+
+  // 你的星系自动修复掩体；被攻击过的星系要缓一回合才修
+  let rep=8+((S.trait&&S.trait.k==='fort')?6:0);
+  if(S.restTurns>0){ rep+=6; S.restTurns--; }
+  ownedStars().forEach(t=>{
+    if((t.hitTurn||-99) >= S.turn-1) return;          // 上回合挨过打，这回合修不动
+    const capF = fortCapOf(t);   // 殖民地修不成堡垒，母星才吃文明等级上限
+    if(t.defense<capF) t.defense=Math.min(capF,t.defense+rep);
+  });
+  if(S.gate>0) S.gate--;
+
+  // 二维化扩散
+  spreadFlatten();
+
+  // AI
+  aiTurn();
+  // 银河事件（每 3 个纪元掷一次）
+  if(S.turn>=2 && S.turn%3===0 && Math.random()<0.68) galaxyEvent();
+
+  // 咒语 / 停战 倒计时
+  S.stars.forEach(st=>{
+    if(st.cursed>0) st.cursed--;
+    if(st.truce>0) st.truce--;
+    if(st.sophonMark>0) st.sophonMark--;
+  });
+
+  // 附庸反叛：收来的小弟只交一半税，而且随时可能反水
+  rebelTick();
+
+  // 歌者
+  singerTick();
+
+  // 阶段任务 & 威胁雷达 & 成就
+  questTick();
+  threatScan();
+  intelTick();
+  if(S.kills>0&&!S._fb){ S._fb=1; achieve('first_blood'); }
+
+  renderHUD();
+  if(S.selected) renderSheet();
+  checkEnd();
+  saveGame();
+}
+
+/* 附庸反叛：每 6 回合掷一次，难度越高越容易反 */
+function rebelTick(){
+  if(S.turn<8||S.turn%6!==0) return;
+  const ch=0.06*diffCfg().grow;
+  const vass=S.stars.filter(x=>x.owner==='me'&&x.vassal&&x.state==='alive');
+  if(!vass.length) return;
+  vass.forEach(v=>{
+    if(Math.random()<ch){
+      const back=rootCiv(v.name.replace(/前哨|占领区/g,'')||'本地文明');
+      v.owner=null; v.vassal=false; v.civ=back; v.level=Math.max(1,v.level||1);
+      v.defense=Math.max(24,v.defense); v.grudge=8; v.state='alive'; v.hue=198;
+      addLog(`${v.name} 的附庸议会撕毁了效忠书：${back} 宣布独立，并且立刻把你的坐标卖给了邻居。`,'warn');
+      toast(v.name+' 已叛离','warn');
+      S.exposure=clamp(S.exposure+8,0,100);
+    }
+  });
+}
+
+/* ---- AI ---- */
+const TEMPER_NAME=['扩张主义','猎手','隐匿者','技术官僚'];
+const TEMPER_DESC=['疯狂抢占，见星就殖民','见活物就开火','不惹事，也很难被找到','升级极快，敢用重武器'];
+
+/* 以 a 为中心，取 N 跳内的活星系（AI 的“已知宇宙”） */
+function aiNeighbors(a,hops){
+  const seen={}; seen[a.id]=1;
+  let front=[a.id], out=[];
+  for(let h=0;h<(hops||2);h++){
+    const nx=[];
+    front.forEach(i=>(S.adj[i]||[]).forEach(j=>{ if(!seen[j]){ seen[j]=1; nx.push(j); } }));
+    front=nx;
+    front.forEach(j=>{ const st=S.stars[j]; if(st.state==='alive'&&st.id!==a.id) out.push(st); });
+  }
+  return out;
+}
+
+/* AI 发起一次攻击：可以是舰队、也可以是二向箔 */
+/* 文明名的“根”：X 的附庸的附庸 -> X */
+const CIV_SUFFIX=/\s*的(附庸|占领区|前哨|殖民星|殖民地|分支)$/;
+function rootCiv(c){
+  let v=String(c||''); let guard=0;
+  while(CIV_SUFFIX.test(v)&&guard++<5) v=v.replace(CIV_SUFFIX,'');
+  return v;
+}
+function raidAI(a,t,cfg){
+  if(!t||t.state!=='alive') return;
+  const isMine=t.owner==='me';
+  // Ⅳ 级文明偶尔直接掷二向箔
+  if(a.level>=4 && (S.foilUsed||0)<(cfg.foilMax||4) && Math.random()<0.13*cfg.atk){
+    S.foilUsed=(S.foilUsed||0)+1;
+    flattenStar(t,true);
+    spawnParticles(t.x,t.y,t.z,16,'200,210,230');
+    addLog(`${a.name} 的${a.civ}掷出一片二向箔，${t.name} 正在向二维跌落。`,'warn');
+    if(isMine) toast(t.name+' 被二维化','warn');
+    return;
+  }
+  const gk=(isMine?(1+(a.grudge||0)*0.03):1)*(isMine?0.5:1);
+  const dmg=Math.round((a.level*7+rndi(1,11))*gk);
+  t.defense-=dmg;
+  if(isMine) t.hitTurn=S.turn;
+  spawnParticles(t.x,t.y,t.z,9,isMine?'255,110,80':'150,190,255');
+  if(t.defense<=0){
+    if(isMine){
+      t.owner=null; t.defense=0; t.vassal=false;
+      t.civ=rootCiv(a.civ)+' 的占领区'; t.level=Math.max(1,a.level-1); t.hue=a.hue; t.pop=40; t.known=true;
+      S.lossMsg=t.name+' 被 '+rootCiv(a.civ)+' 夺走 · 你的疆域少了一块';
+      S.lossTurn=S.turn;
+      addLog(`${t.name} 被 ${a.civ} 的舰队攻陷，殖民地升起别人的旗。你的信号从那里消失了。`,'warn');
+      toast(t.name+' 已被 '+rootCiv(a.civ)+' 夺走','warn');
+      spawnParticles(t.x,t.y,t.z,14,'255,110,80');
+    }else if(t.civ){
+      t.civ=rootCiv(a.civ)+' 的附庸'; t.level=Math.max(1,Math.min(t.level,a.level)); t.defense=12; t.hue=a.hue;
+      if(t.known) addLog(`${a.name} 的${a.civ}吞并了 ${t.name}，两个文明只剩下一个声音。`,'');
+    }else{
+      t.civ=rootCiv(a.civ)+' 的殖民星'; t.level=1; t.defense=16; t.hue=a.hue;
+    }
+  }else if(isMine){
+    addLog(`${a.civ} 的舰队突袭 ${t.name}，掩体承受了 ${dmg} 点损伤。`,'warn');
+  }else if(t.known&&Math.random()<0.5){
+    addLog(`${a.civ} 与 ${t.civ||('无主星 '+t.name)} 在 ${t.name} 交火，双方都丢下了舰船。`,'');
+  }
+}
+
+/* 单个 AI 文明一回合的决策 */
+function aiAct(a,ctx){
+  const cfg=ctx.cfg, near=aiNeighbors(a,2);
+  if(!near.length) return;
+  let aggro=a.aggro*cfg.atk+(a.level-1)*0.11+clamp(S.exposure/100,0,1)*0.18+(a.grudge||0)*0.04;
+  if(a.temper===1) aggro+=0.30;
+  else if(a.temper===2) aggro-=0.26;
+  else if(a.temper===3) aggro+=0.07;
+  else aggro-=0.08;
+
+  const cursed=near.filter(s=>s.cursed>0);
+  // 新手保护：简单/一般的前 6 个纪元，AI 不会直接咬你的母星
+  const shield=(S.diff<=1&&S.turn<6);
+  const playerNear=near.filter(s=>s.owner==='me'&&!(shield&&s.id===S.homeId));
+  const othersNear=near.filter(s=>s.owner!=='me');
+
+  let tgt=null;
+  if(cursed.length&&Math.random()<0.82) tgt=pick(cursed);
+  else if(Math.random()<clamp(aggro,0,0.88)){
+    const hitCap=[1,1,2,3][S.diff==null?1:S.diff];
+    const canHitPlayer=playerNear.length&&!(a.truce>0)&&(S.playerHits||0)<hitCap;
+    if(canHitPlayer&&(a.grudge>4||Math.random()<clamp(S.exposure/190,0.04,0.42))) tgt=pick(playerNear);
+    else {
+      // 先看有没有防守薄的殖民地可捡，再考虑其他文明
+      const soft2=playerNear.filter(s=>s.id!==S.homeId&&s.defense<a.level*40+30);
+      if(soft2.length&&(S.playerHits||0)<hitCap&&!(a.truce>0)&&Math.random()<clamp(0.42*aggro,0.12,0.66)) tgt=pick(soft2);
+      else if(othersNear.length) tgt=pick(othersNear);
+      else if(canHitPlayer) tgt=pick(playerNear);
+    }
+  }
+  // 殖民地是软目标：AI 会专门捡你防守薄的殖民地下手
+  if(!tgt&&playerNear.length){
+    const soft=playerNear.filter(s=>s.id!==S.homeId&&s.defense<a.level*40+30);
+    const hitCap2=[1,1,2,3][S.diff==null?1:S.diff];
+    if(soft.length&&(S.playerHits||0)<hitCap2&&Math.random()<clamp(0.16*aggro,0.05,0.55)) tgt=pick(soft);
+  }
+  if(tgt){
+    if(tgt.owner==='me') S.playerHits=(S.playerHits||0)+1;
+    raidAI(a,tgt,cfg);
+    return;
+  }
+  // 不打仗就抢地盘
+  const empty=near.filter(s=>!s.civ&&s.owner!=='me'&&!s.known);
+  const p=clamp(0.30*cfg.grow,0.10,0.85)*(a.temper===0?1.6:1)*(a.temper===2?0.45:1);
+  if(empty.length&&Math.random()<p){
+    const e=pick(empty);
+    e.civ=rootCiv(a.civ)+' 的前哨'; e.level=1; e.pop=20; e.defense=14; e.hue=a.hue;
+    if(e.known) addLog(`${a.civ} 在 ${e.name} 建起前哨，那片黑暗里多了一盏灯。`,'cool');
+  }
+}
+
+function aiTurn(){
+  const cfg=diffCfg();
+  const others=S.stars.filter(s=>s.civ&&s.state==='alive'&&s.owner!=='me');
+  S.playerHits=0;
+
+  // 自然增长 & 升级
+  others.forEach(s=>{
+    s.pop+=rndi(1,3);
+    const rate=Math.min(0.94,0.44*cfg.grow)*(s.temper===3?1.35:1)*(s.temper===2?0.75:1);
+    if(s.pop>s.level*90+55 && s.level<cfg.cap && Math.random()<rate){
+      s.level++; s.defense+=12;
+      s.hue=s.level===2?176:s.level===3?32:s.level===4?8:s.hue;
+      if(s.level>=3&&Math.random()<0.3) addLog(`${s.name} 的${s.civ}升至 ${LV_NAME[s.level]} 级，开始向星系外投射力量。`,'cool');
+    }
+  });
+
+  // 行动（按难度决定多少文明动起来）
+  const chance=clamp(0.26*cfg.grow,0.10,0.8)*(S.quiet?0.35:1);
+  others.forEach(a=>{ if(a.state==='alive'&&Math.random()<chance) aiAct(a,{cfg}); });
+
+  // 仇恨随时间淡忘
+  others.forEach(a=>{ if(a.grudge>0) a.grudge*=0.90; });
+  if(S.quiet) S.quiet=0;
+}
+
+/* ================= 银河事件：每几回合掷一次，让每局都不一样 ================= */
+const EVENTS=[
+  {n:'超新星爆发', f(){
+    const c=S.stars.filter(x=>x.civ&&x.state==='alive'&&x.owner!=='me');
+    if(!c.length) return;
+    const t=pick(c);
+    t.state='molten'; t.civ=null; t.owner=null; t.defense=0; t.pop=0; t.level=0;
+    S.effects.push({kind:'hole',t:0,dur:2.2,st:t,scale:1});
+    addLog('一颗恒星走到了尽头：'+t.name+' 的耀斑扫过整个星系，那里的文明连一句告别都没能发出。','warn');
+    toast('超新星：'+t.name+' 熄灭','warn');
+  }},
+  {n:'黑市交易', f(){
+    if(Math.random()<0.5){ S.matter+=70; S.energy=Math.max(0,S.energy-35);
+      addLog('一支不挂牌的运输队靠港，用一船重元素换走了你的储能。','cool');
+    }else{ S.energy+=70; S.matter=Math.max(0,S.matter-35);
+      addLog('一支不挂牌的运输队靠港，用一船反物质换走了你的建材。','cool');
+    }
+    toast('黑市交易完成','gold');
+  }},
+  {n:'难民船', f(){
+    const mine=ownedStars(); if(!mine.length) return;
+    mine.forEach(t=>{ t.pop+=14; t.defense+=12; });
+    addLog('一艘挤满难民的世代船请求靠泊。你接收了他们，也接收了他们带来的手艺。','gold');
+    toast('难民船已接纳 · 全境人口与掩体上升','gold');
+  }},
+  {n:'太阳风暴', f(){
+    const mine=ownedStars(); if(!mine.length) return;
+    mine.forEach(t=>{ t.defense=Math.max(8,t.defense-16); });
+    addLog('一场横跨数个天文单位的日冕物质抛射扫过你的疆域，掩体被削掉一层。','warn');
+    toast('太阳风暴 · 全境掩体 −16','warn');
+  }},
+  {n:'技术跃迁', f(){
+    const gain=Math.round(60*Math.pow(1.4,S.level-1));
+    S.matter+=gain; S.energy+=gain;
+    addLog('一台被遗弃的计算机在冰层下苏醒，吐出几页你还没想到的公式。','cool');
+    toast('技术跃迁 · 资源 +'+gain,'gold');
+  }},
+  {n:'文明内战', f(){
+    const c=S.stars.filter(x=>x.civ&&x.state==='alive'&&x.level>=2&&x.owner!=='me');
+    if(!c.length) return;
+    const t=pick(c);
+    t.level=Math.max(1,t.level-1); t.pop=Math.round(t.pop*0.5); t.defense=Math.round(t.defense*0.6);
+    addLog(t.name+' 的'+rootCiv(t.civ)+'爆发了内战，母星的广播里只剩下互相指控。','cool');
+    toast(t.name+' 陷入内战','cool');
+  }},
+  {n:'深空寂静', f(){
+    S.quiet=1;
+    addLog('整片空域忽然安静下来——所有文明都同时收起了天线。这种安静比噪声更让人不安。','cool');
+    toast('深空寂静 · 下个纪元几乎没有舰队出动','gold');
+  }},
+  {n:'星门遗迹', f(){
+    S.gate=3;
+    addLog('一次例行扫描找到一段废弃的星门残骸。修好后，你的殖民船能走捷径。','gold');
+    toast('星门遗迹 · 3 个纪元内殖民成本 −40%','gold');
+  }}
+];
+function galaxyEvent(){
+  const e=pick(EVENTS);
+  try{ e.f(); }catch(err){}
+  S.eventsFired=(S.eventsFired||0)+1;
+}
+
+/* ---- 歌者：不是天罚，是一段可读、可规避的倒计时 ---- */
+function singerPickTarget(){
+  const mine=ownedStars();
+  if(!mine.length) return null;
+  // 优先咬最亮的（母星往往人口最高），但绝不因为一颗星就判死
+  return mine.slice().sort((a,b)=>(b.pop||0)-(a.pop||0))[0];
+}
+function singerStandDown(msg){
+  S.singerArmed=false; S.singer=0; S.singerTarget=null;
+  addLog(msg||'你把所有灯火熄灭，坐标重新沉入噪声。歌声远去了。','gold');
+  toast('歌者失去了你的坐标','gold');
+  achieve('survivor');
+}
+function singerTick(){
+  const cfg=diffCfg();
+  if(!S.singerArmed && S.exposure>=cfg.sAt){
+    S.singerArmed=true; S.singer=7; S.singerTarget=singerPickTarget();
+    addLog('深空传来一段没有语义的电磁波。某种东西，已经把你的坐标写进了它的清单。','warn');
+    if(S.singerTarget){
+      addLog('巡猎锁定 '+S.singerTarget.name+' · 7 个纪元。三条活路：把暴露压到 '+cfg.sClear+' 以下、用引力波诱饵掺入噪声、或把那颗星封进黑域。','warn');
+    }
+    toast('歌者文明 已在注视你','warn');
+    return;
+  }
+  if(!S.singerArmed) return;
+
+  // 目标已经藏起来或不再属于你：重新选择，或干脆收手
+  if(!S.singerTarget || S.singerTarget.state!=='alive' || S.singerTarget.owner!=='me'){
+    const prev=S.singerTarget;
+    S.singerTarget=singerPickTarget();
+    if(!S.singerTarget){ singerStandDown('歌者扫过一片空荡的星域，什么也没找到。它走了。'); return; }
+    if(prev&&prev.state==='dark') addLog(prev.name+' 被光速边界吞了进去，歌者的视线在那里断了。它把焦点转向 '+S.singerTarget.name+'。','cool');
+    else addLog('歌者的目标消失了，它把焦点转向 '+S.singerTarget.name+'。','warn');
+  }
+
+  S.singer--;
+  if(S.exposure<cfg.sClear){ singerStandDown(); return; }
+  if(S.singer<=0){
+    const t=S.singerTarget;
+    flattenStar(t,false);
+    S.singerArmed=false; S.singer=0; S.singerTarget=null;
+    S.exposure=Math.max(0,S.exposure-30);
+    S.kills++;
+    spawnParticles(t.x,t.y,t.z,22,'200,210,230');
+    addLog('一张二向箔抵达 '+t.name+'。'+(t.id===S.homeId?'首都开始向平面跌落。':'那颗星从你的疆域里被剪掉了。'),'warn');
+    toast(t.name+' 被歌者抹除','warn');
+    computeDist(); checkEnd();
+    achieve('survivor');
+    return;
+  }
+  if(S.singer<=2) toast('歌者的歌，还剩 '+S.singer+' 个纪元','warn');
+}
+
+/* ---- 二维化扩散 ---- */
+function spreadFlatten(){
+  const flat=S.stars.filter(s=>s.state==='flattened');
+  if(!flat.length) return;
+  flat.forEach(f=>{
+    // 只向直接相邻扩散一次，且概率有限 —— 一片二向箔吞掉三五颗，而不是半张银河
+    if((f.flatDepth||0)>=1) return;
+    S.adj[f.id].forEach(j=>{
+      const t=S.stars[j];
+      if(t.state==='flattened'||t.state==='consumed') return;
+      if(t.state==='dark') return;   // 黑域是二维化的绝缘层
+      if(Math.random()<0.30){
+        flattenStar(t,true);
+        t.flatDepth=1;               // 扩散出来的星不再继续扩散，避免连锁吞掉半张图
+      }
+    });
+    f.flatDepth=(f.flatDepth||0)+1;
+  });
+}
+
+function flattenStar(s,silent){
+  if(s.flatDepth===undefined) s.flatDepth=0;
+  const wasOwner=s.owner;
+  s.state='flattened'; s.owner=null; s.civ=null; s.defense=0; s.pop=0;
+  s.flatDepth=s.flatDepth||0;
+  S.effects.push({kind:'foil',t:0,dur:1.8,st:s,scale:silent?0.55:1});
+  if(silent){
+    if(wasOwner==='me') addLog(`${s.name} 被二维的边界吞没，那里的时间不再流动。`,'warn');
+  }
+}
+
+/* ================= 星云辉光（预渲染，随相机旋转） ================= */
+const GW=640, GSC=1.5;
+let glowCv=null;
+function blob(g,x,y,r,col){
+  const rg=g.createRadialGradient(x,y,0,x,y,r);
+  rg.addColorStop(0,col);
+  rg.addColorStop(1,'rgba(0,0,0,0)');
+  g.fillStyle=rg; g.beginPath(); g.arc(x,y,r,0,TAU); g.fill();
+}
+function buildGlow(){
+  const size=Math.round(GW*2*GSC);
+  const c=document.createElement('canvas');
+  c.width=size; c.height=size;
+  const g=c.getContext('2d');
+  g.setTransform(GSC,0,0,GSC,size/2,size/2);
+  g.globalCompositeOperation='lighter';
+
+  // 1. 盘面底雾（很淡，避免糊成甜甜圈）
+  const disk=g.createRadialGradient(0,0,30,0,0,520);
+  disk.addColorStop(0,'rgba(52,88,155,0.10)');
+  disk.addColorStop(0.45,'rgba(44,74,136,0.055)');
+  disk.addColorStop(0.8,'rgba(36,58,112,0.02)');
+  disk.addColorStop(1,'rgba(30,48,96,0)');
+  g.fillStyle=disk; g.beginPath(); g.arc(0,0,525,0,TAU); g.fill();
+
+  // 2. 旋臂：多层柔边描边 + 颗粒
+  const ARMS=3, WIND=4.25;
+  const armCurve=(base,t)=>{
+    const ang=base+t*WIND;
+    const r=40+Math.pow(t,0.96)*455;
+    return [Math.cos(ang)*r,Math.sin(ang)*r,ang];
+  };
+  for(let a=0;a<ARMS;a++){
+    const base=a*(TAU/ARMS);
+    const pts=[];
+    for(let i=0;i<=140;i++) pts.push(armCurve(base,i/140));
+    g.lineCap='round'; g.lineJoin='round';
+    // 臂体：宽柔光
+    for(let i=0;i<150;i++){
+      const t=i/150;
+      const p=armCurve(base,t);
+      const off=(Math.random()+Math.random()-1)*14;
+      const nx=Math.cos(p[2]+Math.PI/2), ny=Math.sin(p[2]+Math.PI/2);
+      blob(g,p[0]+nx*off,p[1]+ny*off,50+Math.random()*55,'rgba(80,136,226,0.038)');
+    }
+    [[104,0.020],[74,0.030],[50,0.042],[32,0.055],[16,0.070]].forEach(([w,al])=>{
+      g.beginPath();
+      pts.forEach((p,i)=>{ i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]); });
+      g.lineWidth=w; g.strokeStyle='rgba(92,150,238,'+al+')'; g.stroke();
+    });
+    // 臂上颗粒（沿法向抖动）
+    for(let i=0;i<900;i++){
+      const t=Math.random();
+      const p=armCurve(base,t);
+      const off=(Math.random()+Math.random()-1)*30;
+      const nx=Math.cos(p[2]+Math.PI/2), ny=Math.sin(p[2]+Math.PI/2);
+      blob(g,p[0]+nx*off,p[1]+ny*off,rnd(1.2,3.4),'rgba(196,220,255,0.16)');
+    }
+    // 沿臂的星团亮斑
+    for(let i=0;i<34;i++){
+      const p=armCurve(base,Math.random());
+      blob(g,p[0]+rnd(-24,24),p[1]+rnd(-24,24),rnd(16,34),'rgba(146,186,248,0.055)');
+    }
+  }
+
+  // 3. 核球
+  blob(g,0,0,170,'rgba(110,150,220,0.22)');
+  blob(g,0,0,92,'rgba(190,212,255,0.30)');
+  blob(g,0,0,44,'rgba(255,246,225,0.34)');
+  blob(g,0,0,20,'rgba(255,252,240,0.55)');
+
+  // 4. 星点雾 + 稀疏场星
+  S.stars.forEach(s=>{
+    const hue=s.civ?s.hue:206;
+    blob(g,s.x,s.y,28+Math.random()*18,'hsla('+hue+',80%,74%,0.085)');
+  });
+  for(let i=0;i<260;i++){
+    const a=rnd(0,TAU), r=60+Math.sqrt(Math.random())*440;
+    blob(g,Math.cos(a)*r,Math.sin(a)*r,rnd(2,5),'rgba(150,185,240,0.05)');
+  }
+  glowCv=c;
+}
+
+function drawGlow(){
+  if(glowCv){
+    ctx.save();
+    ctx.translate(cx,cy);
+    ctx.scale(cam.zoom,cam.zoom*cam.tilt);
+    ctx.rotate(cam.yaw);
+    ctx.globalCompositeOperation='lighter';
+    ctx.globalAlpha=0.92;
+    ctx.drawImage(glowCv,-GW,-GW,GW*2,GW*2);
+    ctx.restore();
+  }
+  // 星图刻度环
+  ctx.save();
+  ctx.translate(cx,cy);
+  ctx.scale(cam.zoom,cam.zoom*cam.tilt);
+  ctx.rotate(cam.yaw);
+  ctx.lineWidth=1/cam.zoom;
+  for(let r=140;r<=560;r+=140){
+    ctx.strokeStyle='rgba(120,170,230,'+(0.030+(r===420?0.02:0))+')';
+    ctx.beginPath(); ctx.arc(0,0,r,0,TAU); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/* ================= 星球绘制 ================= */
+const FLAT_SPR={};
+function flatSprite(){
+  if(FLAT_SPR.g) return FLAT_SPR.g;
+  const SZ=128,c=document.createElement('canvas'); c.width=c.height=SZ;
+  const g=c.getContext('2d');
+  const gr=g.createRadialGradient(SZ/2,SZ/2,0,SZ/2,SZ/2,SZ/2);
+  gr.addColorStop(0,'rgba(190,196,204,0.20)');
+  gr.addColorStop(1,'rgba(150,158,170,0)');
+  g.fillStyle=gr; g.fillRect(0,0,SZ,SZ);
+  FLAT_SPR.g=c; return c;
+}
+function drawStars(){
+  const list=[];
+  for(let i=0;i<S.stars.length;i++){
+    const s=S.stars[i];
+    const p=proj(s.x,s.y,s.z);
+    // 随深度缓慢起伏，让整张星图有立体的“呼吸”
+    s._sx=p[0]; s._sy=p[1]+Math.sin(now*0.42+s.ph)*1.9*(s.z/26); s._d=p[2]; s._sc=p[3];
+    list.push(s);
+  }
+  list.sort((a,b)=>b._d-a._d);
+
+  // 二维区灰面（预渲染 sprite：每帧数十个径向渐变太贵）
+  const flatSpr=flatSprite();
+  list.forEach(s=>{
+    if(s.state!=='flattened') return;
+    const rr2=42*cam.zoom;
+    ctx.drawImage(flatSpr,s._sx-rr2,s._sy-rr2*cam.tilt,rr2*2,rr2*2*cam.tilt);
+  });
+
+  // 航道
+  ctx.lineWidth=1;
+  ctx.strokeStyle='rgba(120,175,235,0.10)';
+  ctx.beginPath();
+  for(let i=0;i<S.links.length;i++){
+    const a=S.stars[S.links[i][0]], b=S.stars[S.links[i][1]];
+    if(!a.known&&!b.known) continue;
+    ctx.moveTo(a._sx,a._sy); ctx.lineTo(b._sx,b._sy);
+  }
+  ctx.stroke();
+
+  // 你的疆域航道：金色加亮，一眼分出你的版图
+  if(S.phase==='play'){
+    ctx.strokeStyle='rgba(246,214,147,0.30)';
+    ctx.lineWidth=1.7;
+    ctx.beginPath();
+    for(let i=0;i<S.links.length;i++){
+      const A=S.stars[S.links[i][0]], B=S.stars[S.links[i][1]];
+      if(A.owner==='me'&&B.owner==='me'&&A.state==='alive'&&B.state==='alive'){
+        ctx.moveTo(A._sx,A._sy); ctx.lineTo(B._sx,B._sy);
+      }
+    }
+    ctx.stroke();
+  }
+
+  // 威胁雷达：正在盘算你的星系，红色脉冲环
+  if(S.phase==='play'&&S.threatIds){
+    ctx.save();
+    for(const id in S.threatIds){
+      const t=S.stars[id];
+      if(!t||!t.known) continue;
+      const puls=0.5+0.5*Math.sin(now*2.6+t.ph);
+      const rr=(17+puls*5)*cam.zoom;
+      ctx.strokeStyle='rgba(255,110,80,'+(0.30+puls*0.38).toFixed(2)+')';
+      ctx.lineWidth=SET.cb?2.2:1.35; ctx.setLineDash(SET.cb?[]:[3,4.5]);
+      ctx.beginPath(); ctx.ellipse(t._sx,t._sy,rr,rr*cam.tilt,0,0,TAU); ctx.stroke();
+      ctx.setLineDash([]);
+      if(SET.cb){
+        ctx.fillStyle='rgba(255,140,110,.95)';
+        ctx.font='bold 12px system-ui,sans-serif'; ctx.textAlign='center';
+        ctx.fillText('!',t._sx,t._sy-rr-7);
+      }
+    }
+    ctx.restore();
+  }
+
+  labelQueue.length=0;
+  list.forEach(s=>drawOneStar(s));
+  drawLabels();
+
+  // 歌者巡猎：一条从画布外射向目标的虚线，可读、可躲
+  if(S.phase==='play'&&S.singerArmed&&S.singerTarget){
+    const t=S.singerTarget;
+    const x=t._sx, y=t._sy;
+    const puls=0.5+0.5*Math.sin(now*3.2);
+    ctx.save();
+    ctx.strokeStyle='rgba(255,90,60,0.22)'; ctx.lineWidth=2.4;
+    ctx.beginPath(); ctx.moveTo(W+70,-70); ctx.lineTo(x,y); ctx.stroke();
+    ctx.strokeStyle='rgba(255,70,50,'+(0.45+puls*0.42).toFixed(2)+')'; ctx.lineWidth=1.7;
+    ctx.setLineDash([6,7]); ctx.lineDashOffset=-now*26;
+    ctx.beginPath(); ctx.ellipse(x,y,26+puls*6,(26+puls*6)*cam.tilt,0,0,TAU); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle='rgba(255,150,120,0.92)';
+    ctx.font='9.5px "FangSong",serif'; ctx.textAlign='center';
+    ctx.fillText('歌者巡猎 · '+S.singer+' 纪元',x,y-30);
+    ctx.restore();
+  }
+
+  // 母星 → 选中星球：实际光年测距线
+  const sel=S.selected;
+  const hm=S.stars[S.homeId];
+  if(S.phase==='play'&&sel&&hm&&sel.id!==hm.id&&sel.known&&hm.state==='alive'){
+    ctx.save();
+    ctx.strokeStyle='rgba(242,205,123,0.22)';
+    ctx.lineWidth=0.9; ctx.setLineDash([3,5]); ctx.lineDashOffset=-now*10;
+    ctx.beginPath(); ctx.moveTo(hm._sx,hm._sy); ctx.lineTo(sel._sx,sel._sy); ctx.stroke();
+    ctx.setLineDash([]);
+    const mx=(hm._sx+sel._sx)/2, my=(hm._sy+sel._sy)/2;
+    ctx.font='9px "FangSong",serif'; ctx.textAlign='center';
+    ctx.fillStyle='rgba(242,205,123,0.62)';
+    ctx.fillText(lyTo(sel).toFixed(1)+' 光年',mx,my-5);
+    ctx.restore();
+  }
+
+  if(sel){
+    ctx.save();
+    ctx.translate(sel._sx,sel._sy);
+    const r=(20+Math.sin(now*2.2)*3)*cam.zoom;
+    ctx.strokeStyle='rgba(242,205,123,0.75)';
+    ctx.lineWidth=1.2;
+    ctx.setLineDash([5,6]);
+    ctx.lineDashOffset=-now*18;
+    ctx.beginPath(); ctx.arc(0,0,r,0,TAU); ctx.stroke();
+    ctx.setLineDash([]);
+    // 四角
+    ctx.strokeStyle='rgba(242,205,123,0.9)';
+    const q=r*1.35;
+    [[-1,-1],[1,-1],[-1,1],[1,1]].forEach(([sx,sy])=>{
+      ctx.beginPath();
+      ctx.moveTo(sx*q,sy*q-sy*7); ctx.lineTo(sx*q,sy*q); ctx.lineTo(sx*q-sx*7,sy*q);
+      ctx.stroke();
+    });
+    ctx.restore();
+  }
+}
+
+const labelQueue=[];
+function drawLabels(){
+  if(!labelQueue.length) return;
+  const boxes=[];
+  labelQueue.sort((a,b)=>a.pri-b.pri);
+  const fs=Math.max(8.6,10.1*(0.8+cam.zoom*0.26));
+  ctx.textAlign='center';
+  for(let i=0;i<labelQueue.length;i++){
+    const L=labelQueue[i];
+    if(L.x<-60||L.x>W+60||L.y<-40||L.y>H+40) continue;
+    const txt=L.t||L.s.name;
+    const f=L.home?fs*1.16:fs;
+    const fk=f.toFixed(1)+'|'+txt;
+    let mw=0;
+    if(L.s&&L.s._lw&&L.s._lw.k===fk) mw=L.s._lw.w;
+    else { ctx.font=f.toFixed(1)+'px "FangSong","STFangsong",serif'; mw=ctx.measureText(txt).width; if(L.s) L.s._lw={k:fk,w:mw}; }
+    ctx.font=f.toFixed(1)+'px "FangSong","STFangsong",serif';
+    const w=mw+8;
+    const box=[L.x-w/2,L.y-f,w,f+3];
+    let hit=false;
+    for(let b=0;b<boxes.length;b++){
+      const o=boxes[b];
+      if(box[0]<o[0]+o[2]&&box[0]+box[2]>o[0]&&box[1]<o[1]+o[3]&&box[1]+box[3]>o[1]){hit=true;break;}
+    }
+    if(hit) continue;
+    boxes.push(box);
+    if(L.home){
+      const rx=L.x-w/2-6, ry=L.y-f-4, rw=w+12, rh=f*(S.civName?2.18:1)+10, rc=7;
+      ctx.beginPath();
+      ctx.moveTo(rx+rc,ry);
+      ctx.lineTo(rx+rw-rc,ry); ctx.quadraticCurveTo(rx+rw,ry,rx+rw,ry+rc);
+      ctx.lineTo(rx+rw,ry+rh-rc); ctx.quadraticCurveTo(rx+rw,ry+rh,rx+rw-rc,ry+rh);
+      ctx.lineTo(rx+rc,ry+rh); ctx.quadraticCurveTo(rx,ry+rh,rx,ry+rh-rc);
+      ctx.lineTo(rx,ry+rc); ctx.quadraticCurveTo(rx,ry,rx+rc,ry);
+      ctx.closePath();
+      ctx.fillStyle='rgba(5,9,18,0.66)';
+      ctx.fill();
+      ctx.strokeStyle='rgba(242,205,123,0.28)'; ctx.lineWidth=0.8; ctx.stroke();
+      ctx.fillStyle='rgba(246,226,180,0.98)';
+      ctx.shadowColor='rgba(242,205,123,0.55)'; ctx.shadowBlur=12;
+      ctx.fillText(txt,L.x,L.y);
+      ctx.shadowBlur=0;
+      if(S.civName){
+        const f2=(f*0.82).toFixed(1);
+        ctx.font=f2+'px "FangSong","STFangsong",serif';
+        ctx.fillStyle='rgba(242,205,123,0.72)';
+        ctx.fillText(S.civName+' · '+(S.trait?S.trait.n:'')+' · '+Math.round((S.exposure||0))+'%',L.x,L.y+f*0.92);
+      }
+    }else{
+      ctx.fillStyle=L.mine?'rgba(242,205,123,0.92)'
+        :(!L.known?'rgba(150,175,208,0.42)':(L.pri<=2?'rgba(206,222,244,0.76)':'rgba(190,210,236,0.55)'));
+      ctx.fillText(txt,L.x,L.y);
+    }
+  }
+}
+
+/* ================= 真 3D 行星渲染 ================= */
+const PSZ=128, PRAD=52, PK=PSZ/(2*PRAD);
+const PLANET_CACHE={};
+function fnv(str){let h=2166136261;for(let i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,16777619)>>>0;}return h>>>0;}
+function rngSeed(seed){let s=(seed>>>0)||7;return()=>{s=(Math.imul(s,1664525)+1013904223)>>>0;return s/4294967296;};}
+function normHue(h){return ((Math.round(h)%360)+360)%360;}
+/* 生成一颗“有晨昏线的球”：大气辉光 + 球体 + 大陆 + 云带 + 极冠 + 光照 + 城市灯 */
+function makePlanet(seed,hue,opt){
+  opt=opt||{};
+  const c=document.createElement('canvas'); c.width=c.height=PSZ;
+  const g=c.getContext('2d'), R=PRAD, C=PSZ/2, rr=rngSeed(seed);
+  const hue2=normHue(hue), sat=opt.sat||58, lig=opt.lig||54;
+  const molten=!!opt.molten, dark=!!opt.dark;
+  // 外层大气辉光
+  const halo=g.createRadialGradient(C,C,R*0.9,C,C,R+11);
+  halo.addColorStop(0,molten?'hsla(20,95%,62%,0.5)':'hsla('+hue2+',78%,66%,0.22)');
+  halo.addColorStop(0.42,molten?'hsla(14,92%,54%,0.22)':'hsla('+hue2+',82%,62%,0.08)');
+  halo.addColorStop(1,molten?'hsla(8,90%,50%,0)':'hsla('+hue2+',92%,62%,0)');
+  g.fillStyle=halo; g.beginPath(); g.arc(C,C,R+11,0,TAU); g.fill();
+
+  g.save(); g.beginPath(); g.arc(C,C,R,0,TAU); g.clip();
+  // 球底
+  g.fillStyle=plBase(hue2,sat,lig,molten,dark);
+  g.fillRect(0,0,PSZ,PSZ);
+  // 大陆 / 地貌斑块
+  const n=molten?9:15;
+  for(let i=0;i<n;i++){
+    const a=rr()*TAU, rad=Math.sqrt(rr())*R*0.94;
+    const bx=C+Math.cos(a)*rad, by=C+Math.sin(a)*rad;
+    const rx=R*(0.13+rr()*0.30), ry=rx*(0.4+rr()*0.95);
+    const up=rr()>0.45;
+    g.fillStyle=molten
+      ? 'hsla('+(6+rr()*18)+',96%,'+(30+rr()*34)+'%,'+(0.35+rr()*0.4)+')'
+      : 'hsla('+normHue(hue2+(up?-9:11))+','+(sat+8)+'%,'+(lig+(up?16:-16))+'%,'+(0.18+rr()*0.26)+')';
+    g.beginPath(); g.ellipse(bx,by,rx,ry,rr()*TAU,0,TAU); g.fill();
+  }
+  if(!molten){
+    // 云带
+    for(let i=0;i<5;i++){
+      const yy=C+(rr()-0.5)*R*1.7;
+      g.fillStyle='rgba(238,244,255,'+(0.05+rr()*0.08).toFixed(3)+')';
+      g.beginPath(); g.ellipse(C+(rr()-0.5)*R*0.6, yy, R*(0.55+rr()*0.7), R*(0.05+rr()*0.10), (rr()-0.5)*0.5, 0, TAU); g.fill();
+    }
+    // 极冠
+    g.fillStyle='rgba(235,244,255,0.30)';
+    g.beginPath(); g.ellipse(C,C-R*0.88,R*0.60,R*0.20,0,0,TAU); g.fill();
+    g.beginPath(); g.ellipse(C,C+R*0.92,R*0.48,R*0.16,0,0,TAU); g.fill();
+  }
+  // 晨昏线：左上有光，右下入夜
+  const lx=C-R*0.40, ly=C-R*0.44;
+  const sh=g.createRadialGradient(lx,ly,R*0.04,lx,ly,R*1.66);
+  sh.addColorStop(0,'rgba(255,252,240,0.30)');
+  sh.addColorStop(0.30,'rgba(255,248,230,0.05)');
+  sh.addColorStop(0.60,'rgba(0,0,0,0.10)');
+  sh.addColorStop(0.84,'rgba(0,0,0,0.48)');
+  sh.addColorStop(1,'rgba(0,0,0,0.76)');
+  g.fillStyle=sh; g.fillRect(0,0,PSZ,PSZ);
+  // 城市灯（暗侧）
+  if(opt.civ&&!molten&&!dark){
+    for(let i=0;i<30;i++){
+      const a=rr()*TAU, rad=Math.sqrt(rr())*R*0.92;
+      const bx=C+Math.cos(a)*rad, by=C+Math.sin(a)*rad;
+      if(bx>C-R*0.05) continue;
+      g.fillStyle='rgba(255,206,120,'+(0.20+rr()*0.62).toFixed(2)+')';
+      g.fillRect(bx,by,1.3,1.3);
+    }
+  }
+  // 镜面高光
+  const hl=g.createRadialGradient(lx,ly,0,lx,ly,R*0.26);
+  hl.addColorStop(0,'rgba(255,255,250,0.30)');
+  hl.addColorStop(1,'rgba(255,255,252,0)');
+  g.fillStyle=hl; g.beginPath(); g.arc(lx,ly,R*0.26,0,TAU); g.fill();
+  g.restore();
+
+  // 边缘大气：一圈亮边 + 暗侧更亮的散射弧
+  g.strokeStyle=dark?'rgba(120,96,220,0.5)':(molten?'hsla(18,98%,66%,0.75)':'hsla('+normHue(hue2+12)+',95%,78%,0.55)');
+  g.lineWidth=1.2; g.beginPath(); g.arc(C,C,R-0.6,0,TAU); g.stroke();
+  g.strokeStyle=dark?'rgba(150,120,255,0.42)':(molten?'hsla(30,100%,72%,0.5)':'hsla('+normHue(hue2+22)+',98%,84%,0.48)');
+  g.lineWidth=1.6; g.beginPath(); g.arc(C,C,R-1.4,-0.2,Math.PI*1.05); g.stroke();
+  return c;
+}
+function plBase(hue,sat,lig,molten,dark){
+  if(dark) return '#0b0718';
+  if(molten) return 'hsl(16,92%,34%)';
+  return 'hsl('+hue+','+sat+'%,'+(lig-14)+'%)';
+}
+/* 行星基色：按真实光谱型推断（G 黄白、K 橙、M 暗红、F/A 白蓝、B 蓝），并给每颗星固定色偏 */
+function planetHue(s){
+  if(s.name==='太阳系') return 205;
+  const ch=(s.sp||'G')[0];
+  const base= ch==='G'?46: ch==='K'?26: ch==='M'?12: (ch==='F'||ch==='A')?200: ch==='B'?214: 198;
+  const jit=(Math.floor(s.seed*977)%38)-19;
+  return normHue(base+jit);
+}
+function planetFor(s){
+  const kind=s.state==='molten'?'m':(s.state==='dark'?'d':(s.owner==='me'?'me':'c'));
+  const key=s.id+kind+(s.known?1:0)+(s.civ?s.civ:'');
+  if(PLANET_CACHE[key]) return PLANET_CACHE[key];
+  const hue=planetHue(s);
+  const c=makePlanet(fnv(s.name+'#'+s.id+'#'+Math.floor(s.seed)),hue,{
+    civ:!!s.civ||!!s.owner,
+    sat:34, lig:46,
+    molten:s.state==='molten',
+    dark:s.state==='dark'
+  });
+  PLANET_CACHE[key]=c; return c;
+}
+function planetFrame(s,phase){
+  const key=s.id+'#'+phase+'#'+(s.state==='molten'?'m':'n');
+  if(PLANET_CACHE[key]) return PLANET_CACHE[key];
+  const hue=planetHue(s);
+  const c=makePlanet(fnv(s.name+'#'+s.id+'#'+Math.floor(s.seed)+'#'+phase),hue,{
+    civ:!!s.civ||!!s.owner, sat:34, lig:46,
+    molten:s.state==='molten', dark:s.state==='dark'
+  });
+  PLANET_CACHE[key]=c; return c;
+}
+const bpc=document.getElementById('sPlanet');
+const SYS_BG={};
+function sysBackdrop(sp){
+  const ch=(sp||'G')[0];
+  if(SYS_BG[ch]) return SYS_BG[ch];
+  const SZ=192, c=document.createElement('canvas'); c.width=c.height=SZ;
+  const g=c.getContext('2d'), r2=rngSeed(fnv('bg'+ch));
+  const gr=g.createRadialGradient(SZ/2,SZ/2,8,SZ/2,SZ/2,SZ*0.72);
+  gr.addColorStop(0,'rgba(16,28,50,0.92)');
+  gr.addColorStop(0.6,'rgba(8,14,26,0.55)');
+  gr.addColorStop(1,'rgba(3,5,11,0)');
+  g.fillStyle=gr; g.fillRect(0,0,SZ,SZ);
+  for(let i=0;i<46;i++){
+    const x=r2()*SZ, y=r2()*SZ;
+    g.fillStyle='rgba(222,236,255,'+(0.05+r2()*0.24).toFixed(2)+')';
+    g.fillRect(x,y,1,1);
+  }
+  SYS_BG[ch]=c; return c;
+}
+/* 太阳系八行星按真实外观，其他星系按名称/序号给稳定配色 */
+function bodyLook(nm,i){
+  const c=String(nm||'');
+  const T=[
+    [/水星/,{r:2.4,col:'#a9a29b'}],
+    [/金星/,{r:3.2,col:'#ecd3a0'}],
+    [/地球|蓝星/,{r:3.4,col:'#5aa9d6'}],
+    [/火星/,{r:2.9,col:'#cf7048'}],
+    [/木星/,{r:5.4,col:'#d3a06a',band:true}],
+    [/土星/,{r:4.8,col:'#e3d3a2',ring:true}],
+    [/天王/,{r:4.0,col:'#9ad6e2'}],
+    [/海王/,{r:4.0,col:'#7fa6e6'}],
+    [/冥王|柯伊伯/,{r:2.2,col:'#b9b2ae'}]
+  ];
+  for(const [re,v] of T) if(re.test(c)) return Object.assign({r:v.r,col:v.col,band:!!v.band,ring:!!v.ring}, v);
+  const h=normHue(fnv(c||String(i))+i*53);
+  return {r:2.6+((h%7)/7)*2.2, col:'hsl('+h+',42%,62%)'};
+}
+function starHue(sp){
+  const ch=(sp||'G')[0];
+  return ch==='M'?16: ch==='K'?34: ch==='G'?50: (ch==='F'||ch==='A')?205: 214;
+}
+/* 面板：把一颗“星系”画成缩略图 —— 中心恒星 + 多条轨道 + 运行中的行星 */
+function paintBigPlanet(){
+  const s=S.selected; if(!bpc||!s) return;
+  const g=bpc.getContext('2d'), SZ=bpc.width, C=SZ/2;
+  g.clearRect(0,0,SZ,SZ);
+  g.drawImage(sysBackdrop(s.sp),0,0,SZ,SZ);
+  const st=s.state;
+  if(st==='flattened'){
+    g.save(); g.translate(C,C);
+    g.fillStyle='rgba(186,196,210,0.42)';
+    g.beginPath(); g.ellipse(0,0,76,9,0,0,TAU); g.fill();
+    g.strokeStyle='rgba(240,246,255,0.55)'; g.lineWidth=0.7;
+    g.beginPath(); g.ellipse(0,0,76,9,0,0,TAU); g.stroke();
+    g.fillStyle='rgba(255,255,255,0.16)';
+    g.beginPath(); g.ellipse(0,0,50,6,0,0,TAU); g.fill();
+    g.restore(); return;
+  }
+  if(st==='consumed'){
+    g.save(); g.translate(C,C);
+    const gr=g.createRadialGradient(0,0,3,0,0,82);
+    gr.addColorStop(0,'rgba(255,196,132,0.9)');
+    gr.addColorStop(0.32,'rgba(255,118,58,0.42)');
+    gr.addColorStop(0.68,'rgba(118,80,200,0.20)');
+    gr.addColorStop(1,'rgba(16,8,34,0)');
+    g.fillStyle=gr; g.beginPath(); g.ellipse(0,0,80,25,0,0,TAU); g.fill();
+    g.fillStyle='#000'; g.beginPath(); g.arc(0,0,13,0,TAU); g.fill();
+    g.strokeStyle='rgba(255,214,166,0.72)'; g.lineWidth=1.2;
+    g.beginPath(); g.arc(0,0,13.6,0,TAU); g.stroke();
+    g.restore(); return;
+  }
+  if(st==='dark'){
+    g.save(); g.translate(C,C);
+    g.fillStyle='#05030c'; g.beginPath(); g.arc(0,0,30,0,TAU); g.fill();
+    for(let i=0;i<2;i++){
+      const pr=44+i*17+Math.sin(now*(1+i*0.4))*3;
+      g.strokeStyle='rgba(160,130,255,'+(0.45-i*0.16).toFixed(2)+')'; g.lineWidth=1.2;
+      g.beginPath(); g.arc(0,0,pr,0,TAU); g.stroke();
+    }
+    g.restore(); return;
+  }
+  const molten=st==='molten', hue=starHue(s.sp);
+  const R=molten?13:11;
+  // 恒星
+  const glow=g.createRadialGradient(C,C,0,C,C,R*2.6);
+  glow.addColorStop(0,molten?'rgba(255,158,96,0.95)':'hsla('+hue+',100%,90%,0.95)');
+  glow.addColorStop(0.26,molten?'rgba(255,92,44,0.42)':'hsla('+hue+',96%,76%,0.40)');
+  glow.addColorStop(1,'rgba(0,0,0,0)');
+  g.fillStyle=glow; g.beginPath(); g.arc(C,C,R*2.6,0,TAU); g.fill();
+  g.fillStyle='#fffdf2'; g.beginPath(); g.arc(C,C,R,0,TAU); g.fill();
+  g.strokeStyle='rgba(255,250,236,0.28)'; g.lineWidth=1;
+  g.beginPath(); g.moveTo(C-R*3.4,C); g.lineTo(C+R*3.4,C); g.stroke();
+  g.beginPath(); g.moveTo(C,C-R*3.4); g.lineTo(C,C+R*3.4); g.stroke();
+  // 轨道 + 行星
+  // 天体：按真实观测到的行星数量摆放（太阳系就是 8 颗），没有天体的星系只留恒星
+  const pls=molten?[]:(s.pl||[]);
+  const nb=Math.min(9,pls.length);
+  const tilt=-0.30, ca=Math.cos(tilt), sa=Math.sin(tilt);
+  const r2=rngSeed(fnv(s.name+'pl')+13);
+  const r0=25, r1=88;
+  for(let i=0;i<nb;i++){
+    const rad=nb>1?r0+(r1-r0)*(i/(nb-1)):r0+22;
+    const look=bodyLook(pls[i],i);
+    g.strokeStyle='rgba(158,198,246,'+(0.24+i*0.035).toFixed(3)+')';
+    g.lineWidth=1.05;
+    g.beginPath(); g.ellipse(C,C,rad,rad*0.33,tilt,0,TAU); g.stroke();
+    const spd=0.42/(0.45+i*0.28);
+    const ang=now*spd+i*1.9+r2()*0.5;
+    const ex=Math.cos(ang)*rad, ey=Math.sin(ang)*rad*0.33;
+    const px=C+ex*ca-ey*sa, py=C+ex*sa+ey*ca;
+    const pr=look.r*1.45;
+    if(look.ring){
+      g.strokeStyle=look.ringCol||'rgba(232,220,180,0.75)'; g.lineWidth=0.9;
+      g.beginPath(); g.ellipse(px,py,pr*1.9,pr*0.62,-0.4,0,TAU); g.stroke();
+    }
+    g.fillStyle=look.col; g.beginPath(); g.arc(px,py,pr,0,TAU); g.fill();
+    if(look.band){
+      g.strokeStyle='rgba(255,235,205,0.4)'; g.lineWidth=0.6;
+      g.beginPath(); g.moveTo(px-pr*0.85,py-pr*0.1); g.lineTo(px+pr*0.85,py-pr*0.1); g.stroke();
+      g.beginPath(); g.moveTo(px-pr*0.85,py+pr*0.35); g.lineTo(px+pr*0.85,py+pr*0.35); g.stroke();
+    }
+    g.fillStyle='rgba(255,255,255,0.5)';
+    g.beginPath(); g.arc(px-pr*0.3,py-pr*0.3,pr*0.32,0,TAU); g.fill();
+  }
+  if(molten){
+    g.strokeStyle='rgba(255,120,70,0.5)'; g.lineWidth=1;
+    g.beginPath(); g.arc(C,C,R*2.1+Math.sin(now*3)*2,0,TAU); g.stroke();
+  }
+}
+const GLOW_CACHE={};
+function glowSprite(kind){
+  if(GLOW_CACHE[kind]) return GLOW_CACHE[kind];
+  const SZ=96, c=document.createElement('canvas'); c.width=c.height=SZ;
+  const g=c.getContext('2d');
+  const col= kind==='gold'?'242,205,123': kind==='red'?'255,105,70':'150,190,235';
+  const gr=g.createRadialGradient(SZ/2,SZ/2,0,SZ/2,SZ/2,SZ/2);
+  gr.addColorStop(0,'rgba('+col+',0.52)');
+  gr.addColorStop(0.34,'rgba('+col+',0.15)');
+  gr.addColorStop(1,'rgba('+col+',0)');
+  g.fillStyle=gr; g.fillRect(0,0,SZ,SZ);
+  GLOW_CACHE[kind]=c; return c;
+}
+
+/* ================= 星系缩略图（星云）渲染 ================= */
+const NEB_CACHE={};
+function makeNebula(seed,hue,opt){
+  opt=opt||{};
+  const SZ=160, C=SZ/2, R=SZ/2-6;
+  const c=document.createElement('canvas'); c.width=c.height=SZ;
+  const g=c.getContext('2d'), rr=rngSeed(seed), h=normHue(hue);
+  const golden=!!opt.golden;
+  g.save();
+  g.translate(C,C); g.rotate(rr()*TAU); g.scale(1,0.62+rr()*0.34);
+  const fog=g.createRadialGradient(0,0,0,0,0,R);
+  fog.addColorStop(0,'hsla('+h+',88%,72%,'+(golden?0.42:0.30)+')');
+  fog.addColorStop(0.30,'hsla('+h+',92%,62%,'+(golden?0.24:0.16)+')');
+  fog.addColorStop(0.62,'hsla('+h+',92%,56%,0.07)');
+  fog.addColorStop(1,'hsla('+h+',80%,52%,0)');
+  g.fillStyle=fog; g.beginPath(); g.arc(0,0,R,0,TAU); g.fill();
+  for(let arm=0;arm<2;arm++){
+    const a0=rr()*TAU+arm*Math.PI;
+    for(let i=0;i<30;i++){
+      const t=i/30, ang=a0+t*2.9, rad=5+t*R*0.92;
+      const px=Math.cos(ang)*rad, py=Math.sin(ang)*rad;
+      g.fillStyle='hsla('+normHue(h+10)+',84%,80%,'+(0.26*(1-t)+0.04).toFixed(3)+')';
+      g.beginPath(); g.arc(px,py,0.7+rr()*1.2,0,TAU); g.fill();
+    }
+  }
+  g.restore();
+  for(let i=0;i<16;i++){
+    const a=rr()*TAU, rad=Math.sqrt(rr())*R*0.96;
+    g.fillStyle='rgba(226,238,255,'+(0.10+rr()*0.30).toFixed(2)+')';
+    g.beginPath(); g.arc(C+Math.cos(a)*rad*0.92,C+Math.sin(a)*rad*0.66,0.6+rr()*0.9,0,TAU); g.fill();
+  }
+  const core=g.createRadialGradient(C,C,0,C,C,R*0.16);
+  core.addColorStop(0,'hsla('+normHue(h+(golden?6:0))+',96%,92%,0.92)');
+  core.addColorStop(0.34,'hsla('+h+',94%,80%,0.42)');
+  core.addColorStop(1,'hsla('+h+',88%,68%,0)');
+  g.fillStyle=core; g.beginPath(); g.arc(C,C,R*0.16,0,TAU); g.fill();
+  g.fillStyle='rgba(255,255,250,0.92)'; g.beginPath(); g.arc(C,C,1.4,0,TAU); g.fill();
+  return c;
+}
+function nebulaFor(s){
+  const kind=s.state==='molten'?'m':(s.owner==='me'?'me':'c');
+  const key=s.id+kind+(s.civ?s.civ:'');
+  if(NEB_CACHE[key]) return NEB_CACHE[key];
+  const hue=s.state==='molten'?16:(s.owner==='me'?44:(s.civ?s.hue:planetHue(s)));
+  const c=makeNebula(fnv(s.name+'#'+s.id+'#'+Math.floor(s.seed)),hue,{golden:s.owner==='me'||s.state==='molten'});
+  NEB_CACHE[key]=c; return c;
+}
+function drawNebulaSprite(s,x,y,rad){
+  const c=nebulaFor(s), d=rad*2;
+  ctx.drawImage(c,x-d/2,y-d/2,d,d);
+}
+
+function drawPlanetSprite(s,x,y,r){
+  const c=planetFor(s), w=r*2*PK;
+  ctx.drawImage(c,x-w/2,y-w/2,w,w);
+}
+
+function drawOneStar(s){
+  const x=s._sx,y=s._sy;
+  if(x<-90||x>W+90||y<-90||y>H+90) return;
+  const known=s.known&&S.phase==='play';
+  const mine=s.owner==='me'&&S.phase==='play';
+  const ss=(0.66+cam.zoom*0.5)*(s._sc||1);
+
+  if(s.state==='consumed'){
+    // 黑洞
+    const r=Math.max(2.6,5.6*ss);
+    ctx.save();
+    ctx.beginPath(); ctx.arc(x,y,r*2.1,0,TAU);
+    const g=ctx.createRadialGradient(x,y,r*0.4,x,y,r*2.1);
+    g.addColorStop(0,'rgba(255,190,120,0.6)');
+    g.addColorStop(0.4,'rgba(130,95,190,0.3)');
+    g.addColorStop(1,'rgba(20,10,40,0)');
+    ctx.fillStyle=g; ctx.fill();
+    ctx.beginPath(); ctx.arc(x,y,r,0,TAU);
+    ctx.fillStyle='#01020a'; ctx.fill();
+    ctx.strokeStyle='rgba(255,215,160,0.6)'; ctx.lineWidth=0.9; ctx.stroke();
+    ctx.restore();
+    return;
+  }
+  if(s.state==='flattened'){
+    const w=13*ss, h=4.2*ss;
+    ctx.save();
+    // 二维化灰盘
+    const hz=ctx.createRadialGradient(x,y,w*0.15,x,y,w*1.55);
+    hz.addColorStop(0,'rgba(190,200,216,0.13)');
+    hz.addColorStop(1,'rgba(170,182,200,0)');
+    ctx.fillStyle=hz;
+    ctx.beginPath(); ctx.ellipse(x,y,w*1.55,w*1.55*cam.tilt,0,0,TAU); ctx.fill();
+    // 残骸本体
+    ctx.beginPath(); ctx.ellipse(x,y,w,h,0,0,TAU);
+    ctx.fillStyle='rgba(150,161,180,0.66)'; ctx.fill();
+    ctx.strokeStyle='rgba(230,238,248,0.55)'; ctx.lineWidth=0.6; ctx.stroke();
+    // 平面的边缘刻线
+    ctx.strokeStyle='rgba(255,255,255,0.16)'; ctx.lineWidth=0.6;
+    ctx.beginPath(); ctx.moveTo(x-w*1.35,y); ctx.lineTo(x+w*1.35,y); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(x,y,w*0.5,h*0.5,0,0,TAU); ctx.stroke();
+    ctx.restore();
+    if(known&&cam.zoom>0.58){
+      ctx.fillStyle='rgba(198,208,220,0.62)';
+      ctx.font=Math.max(8,9*(0.8+cam.zoom*0.25)).toFixed(1)+'px "FangSong",serif';
+      ctx.textAlign='center';
+      ctx.fillText(s.name,x,y-11);
+    }
+    return;
+  }
+
+  if(s.state==='dark'){
+    const r=Math.max(4.6,8.2*ss);
+    ctx.save();
+    const hz=ctx.createRadialGradient(x,y,r*0.4,x,y,r*3.4);
+    hz.addColorStop(0,'rgba(58,28,108,0.46)');
+    hz.addColorStop(0.45,'rgba(38,18,78,0.20)');
+    hz.addColorStop(1,'rgba(20,8,40,0)');
+    ctx.fillStyle=hz;
+    ctx.beginPath(); ctx.arc(x,y,r*3.4,0,TAU); ctx.fill();
+    // 真空黑洞体
+    const bg=ctx.createRadialGradient(x-r*0.3,y-r*0.3,r*0.1,x,y,r);
+    bg.addColorStop(0,'#0a0616');
+    bg.addColorStop(0.7,'#04020a');
+    bg.addColorStop(1,'#000000');
+    ctx.beginPath(); ctx.arc(x,y,r,0,TAU);
+    ctx.fillStyle=bg; ctx.fill();
+    // 光速边界：脉动的紫色动态环
+    const pz=0.5+0.5*Math.sin(now*1.3+s.ph);
+    ctx.strokeStyle='rgba(168,132,255,'+(0.42+pz*0.42).toFixed(2)+')';
+    ctx.lineWidth=1.5; ctx.beginPath(); ctx.arc(x,y,r*1.02,0,TAU); ctx.stroke();
+    ctx.strokeStyle='rgba(214,190,255,'+(0.28+pz*0.30).toFixed(2)+')';
+    ctx.lineWidth=0.7; ctx.beginPath(); ctx.arc(x,y,r*1.20,0,TAU); ctx.stroke();
+    // 缓慢旋转的吸收弧
+    ctx.strokeStyle='rgba(140,104,246,0.55)'; ctx.lineWidth=1.1;
+    for(let i=0;i<2;i++){
+      const a0=now*(0.9+i*0.5)+s.ph+i*Math.PI;
+      ctx.beginPath(); ctx.arc(x,y,r*(1.9+i*0.55),a0,a0+0.9); ctx.stroke();
+    }
+    ctx.restore();
+    if(known||cam.zoom>0.66){
+      labelQueue.push({s,x:x,y:y+r*2.3+9,mine:false,known:known,home:false,
+        t:s.name+' · 黑域',pri:13});
+    }
+    return;
+  }
+
+  const base=(s.state==='molten'?6.0:(known?6.9:3.1))*ss;
+  let r=base*(s.id===S.homeId?1.55:1)*(1+(s.level||0)*0.045);
+  r*=(1+Math.sin(now*1.4+s.ph)*0.05);
+
+  let col;
+  if(s.state==='molten'){ col='#ff6a45'; }
+  else if(!known){ col='rgba(178,205,240,0.72)'; }
+  else if(mine){ col='#f6d693'; }
+  else if(s.civ){ col='hsl('+s.hue+',66%,70%)'; }
+  else { col='#63d8ca'; }
+
+  // 光晕（预渲染精灵，避免每帧构建渐变）
+  if(mine||s.state==='molten'){
+    const gs=glowSprite(mine?'gold':'red');
+    const gsz=r*(s.state==='molten'?5.2:5.4);
+    ctx.drawImage(gs,x-gsz/2,y-gsz/2,gsz,gsz);
+  }else if(known&&s.civ){
+    const gs=glowSprite('cool');
+    const gsz=r*4.2;
+    ctx.globalAlpha=0.55; ctx.drawImage(gs,x-gsz/2,y-gsz/2,gsz,gsz); ctx.globalAlpha=1;
+  }
+
+  // 本体：已知星系画成盘状星云（核球 + 旋臂星尘），未知星保留微光点
+  if(s.state==='molten'||mine||known){
+    drawNebulaSprite(s,x,y,r*1.95);
+  }else{
+    ctx.beginPath(); ctx.arc(x,y,r,0,TAU);
+    ctx.fillStyle=col; ctx.fill();
+    ctx.beginPath(); ctx.arc(x-r*0.26,y-r*0.28,r*0.42,0,TAU);
+    ctx.fillStyle='rgba(255,255,255,0.22)'; ctx.fill();
+  }
+
+  const rr=4.8*ss;
+  // 环：文明等级
+  if(known&&(s.civ||mine)){
+    const lv=s.civ?s.level:1;
+    ctx.strokeStyle=mine?'rgba(242,205,123,0.6)':'hsla('+s.hue+',72%,72%,0.5)';
+    ctx.lineWidth=0.8;
+    ctx.beginPath(); ctx.arc(x,y,r+rr,0,TAU); ctx.stroke();
+    for(let i=0;i<lv;i++){
+      const a=-Math.PI/2+i*(TAU/Math.max(lv,1));
+      ctx.beginPath();
+      ctx.arc(x+Math.cos(a)*(r+rr),y+Math.sin(a)*(r+rr),1.05,0,TAU);
+      ctx.fillStyle=mine?'#f2cd7b':'hsl('+s.hue+',72%,74%)';
+      ctx.fill();
+    }
+  }
+  // 母星双环
+  if(s.id===S.homeId&&s.state!=='molten'){
+    ctx.strokeStyle='rgba(242,205,123,0.34)';
+    ctx.lineWidth=1;
+    ctx.beginPath(); ctx.arc(x,y,r+rr*2,0,TAU); ctx.stroke();
+  }
+  // 归顺
+  if(s.vassal){
+    ctx.strokeStyle='rgba(242,205,123,0.55)'; ctx.setLineDash([2,3]);
+    ctx.beginPath(); ctx.arc(x,y,r+rr*1.6,0,TAU); ctx.stroke(); ctx.setLineDash([]);
+  }
+  // 你的星系：金色六边环，随镜头缓慢转动
+  if(mine){
+    const hr=(r+rr*1.5)*1.32;
+    ctx.save();
+    ctx.translate(x,y); ctx.rotate(now*0.32+s.ph);
+    ctx.beginPath();
+    for(let i=0;i<6;i++){
+      const a=i*TAU/6+CAM_HEX_OFF;
+      const px2=Math.cos(a)*hr, py2=Math.sin(a)*hr*Math.max(0.32,cam.tilt*0.9);
+      i?ctx.lineTo(px2,py2):ctx.moveTo(px2,py2);
+    }
+    ctx.closePath();
+    ctx.strokeStyle='rgba(246,214,147,'+(0.42+0.16*Math.sin(now*2+s.ph)).toFixed(3)+')';
+    ctx.lineWidth=s.id===S.homeId?1.6:0.85;
+    ctx.stroke();
+    ctx.restore();
+  }
+  // 废墟：文明崩溃后的空星系，虚线金环提示“可以殖民”
+  if(known&&s.state==='alive'&&!s.civ&&s.owner!=='me'&&!mine){
+    ctx.strokeStyle='rgba(242,205,123,0.42)';
+    ctx.lineWidth=1; ctx.setLineDash([2,4]); ctx.lineDashOffset=-now*8;
+    ctx.beginPath(); ctx.arc(x,y,r+rr*1.9,0,TAU); ctx.stroke(); ctx.setLineDash([]);
+  }
+  // 母星：扩散的雷达波 + 金色信标
+  if(s.id===S.homeId&&known&&s.state==='alive'){
+    const ph=(now*0.5)%1;
+    ctx.strokeStyle='rgba(246,214,147,'+(0.45*(1-ph)).toFixed(3)+')';
+    ctx.lineWidth=1.1;
+    ctx.beginPath(); ctx.arc(x,y,(r+rr*3)+(ph*30*ss),0,TAU); ctx.stroke();
+    ctx.fillStyle='rgba(246,226,180,0.9)';
+    ctx.beginPath();
+    ctx.moveTo(x,y-r-rr*2-8*ss); ctx.lineTo(x-3.4*ss,y-r-rr*2-2*ss); ctx.lineTo(x+3.4*ss,y-r-rr*2-2*ss);
+    ctx.closePath(); ctx.fill();
+  }
+
+  // 名字（收集，稍后统一避让绘制）
+  const isHome=(s.id===S.homeId);
+  const selHere=!!(S.selected&&S.selected.id===s.id);
+  const showLabel=S.phase==='play'&&(known||cam.zoom>=0.66||mine||isHome||selHere);
+  if(showLabel){
+    labelQueue.push({s,x:x,y:y+r+rr+9,mine:mine,known:known,home:isHome,
+      t:isHome?(s.name+' · 你的文明'):s.name,
+      pri:isHome?0:(selHere?1:(mine?2:(known?10-s.level:24)))});
+  }
+}
+
+/* ================= 粒子 & 特效 ================= */
+function spawnParticles(x,y,z,n,color){
+  if(SET&&SET.calm) n=Math.max(2,Math.round(n*0.35));
+  for(let i=0;i<n;i++){
+    const a=rnd(0,TAU), sp=rnd(0.4,3.4);
+    S.parts.push({x,y,z,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,vz:rnd(-1,1)*sp*0.5,life:1,dec:rnd(0.5,1.2),color,size:rnd(0.7,2.1)});
+  }
+}
+function updateParts(dt){
+  for(let i=S.parts.length-1;i>=0;i--){
+    const p=S.parts[i];
+    p.x+=p.vx*dt*26; p.y+=p.vy*dt*26; p.z+=p.vz*dt*26;
+    p.vx*=0.97; p.vy*=0.97;
+    p.life-=p.dec*dt;
+    if(p.life<=0) S.parts.splice(i,1);
+  }
+}
+function drawParts(){
+  ctx.save();
+  ctx.globalCompositeOperation='lighter';
+  for(let i=0;i<S.parts.length;i++){
+    const p=S.parts[i];
+    const q=proj(p.x,p.y,p.z);
+    ctx.fillStyle='rgba('+p.color+','+(p.life*0.85).toFixed(3)+')';
+    ctx.beginPath(); ctx.arc(q[0],q[1],p.size*cam.zoom*p.life,0,TAU); ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawEffects(dt){
+  for(let i=S.effects.length-1;i>=0;i--){
+    const e=S.effects[i];
+    e.t+=dt;
+    if(e.t>e.dur){ S.effects.splice(i,1); continue; }
+    const k=e.t/e.dur;
+    const q=proj(e.st.x,e.st.y,e.st.z);
+    const x=q[0],y=q[1];
+
+    if(e.kind==='photon'){
+      // 入射
+      if(k<0.3){
+        const t=k/0.3;
+        const dist=520;
+        const sx=x-dist*cam.zoom*0.45, sy=y-dist*cam.zoom;
+        ctx.save();
+        ctx.globalCompositeOperation='lighter';
+        // 外晕
+        ctx.strokeStyle='rgba(140,190,255,'+(0.35*t)+')';
+        ctx.lineWidth=9*cam.zoom; ctx.lineCap='round';
+        ctx.beginPath(); ctx.moveTo(sx,sy); ctx.lineTo(x,y); ctx.stroke();
+        // 主线
+        ctx.strokeStyle='rgba(235,248,255,'+(0.95*t)+')';
+        ctx.lineWidth=1.9*cam.zoom;
+        ctx.beginPath(); ctx.moveTo(sx,sy); ctx.lineTo(x,y); ctx.stroke();
+        // 头部
+        const hr=5*cam.zoom;
+        const hg=ctx.createRadialGradient(x,y,0,x,y,hr*4);
+        hg.addColorStop(0,'rgba(255,255,255,'+t+')');
+        hg.addColorStop(0.35,'rgba(190,225,255,'+(0.5*t)+')');
+        hg.addColorStop(1,'rgba(140,190,255,0)');
+        ctx.fillStyle=hg; ctx.beginPath(); ctx.arc(x,y,hr*4,0,TAU); ctx.fill();
+        ctx.restore();
+      }else{
+        const t=(k-0.3)/0.7;
+        const R=t*170*cam.zoom;
+        ctx.save();
+        ctx.globalCompositeOperation='lighter';
+        // 冲击环
+        ctx.strokeStyle='rgba(255,232,200,'+(0.8*Math.pow(1-t,1.6))+')';
+        ctx.lineWidth=(3.4*(1-t)+0.5)*cam.zoom;
+        ctx.beginPath(); ctx.arc(x,y,R,0,TAU); ctx.stroke();
+        ctx.strokeStyle='rgba(255,150,110,'+(0.5*Math.pow(1-t,2))+')';
+        ctx.lineWidth=(2.2*(1-t)+0.4)*cam.zoom;
+        ctx.beginPath(); ctx.arc(x,y,R*0.66,0,TAU); ctx.stroke();
+        // 闪光
+        const fl=ctx.createRadialGradient(x,y,0,x,y,110*cam.zoom*(0.4+t*0.9));
+        fl.addColorStop(0,'rgba(255,252,240,'+(0.85*Math.pow(1-t,1.4))+')');
+        fl.addColorStop(0.35,'rgba(255,190,140,'+(0.45*Math.pow(1-t,1.4))+')');
+        fl.addColorStop(1,'rgba(255,120,70,0)');
+        ctx.fillStyle=fl;
+        ctx.beginPath(); ctx.arc(x,y,110*cam.zoom*(0.4+t*0.9),0,TAU); ctx.fill();
+        ctx.restore();
+      }
+    }
+    else if(e.kind==='foil'){
+      const sc=e.scale||1;
+      const R=(8+k*104)*cam.zoom*sc;
+      ctx.save();
+      // 二维化灰盘
+      const g=ctx.createRadialGradient(x,y,0,x,y,R);
+      g.addColorStop(0,'rgba(236,241,248,'+(0.55*(1-k*0.35)).toFixed(3)+')');
+      g.addColorStop(0.62,'rgba(196,206,220,'+(0.26*(1-k)).toFixed(3)+')');
+      g.addColorStop(1,'rgba(178,190,206,0)');
+      ctx.fillStyle=g;
+      ctx.beginPath(); ctx.ellipse(x,y,R,R*cam.tilt,0,0,TAU); ctx.fill();
+      // 锋利的边
+      ctx.strokeStyle='rgba(255,255,255,'+(0.9*Math.pow(1-k,0.8)).toFixed(3)+')';
+      ctx.lineWidth=1.4;
+      ctx.beginPath(); ctx.ellipse(x,y,R,R*cam.tilt,0,0,TAU); ctx.stroke();
+      // 降维刻线
+      if(k<0.85){
+        ctx.strokeStyle='rgba(226,234,244,'+(0.3*(1-k/0.85)).toFixed(3)+')';
+        ctx.lineWidth=0.7;
+        for(let i=1;i<=5;i++){
+          const rr=R*(i/6);
+          ctx.beginPath(); ctx.ellipse(x,y,rr,rr*cam.tilt,0,0,TAU); ctx.stroke();
+        }
+        // 中轴剖线
+        ctx.strokeStyle='rgba(255,255,255,'+(0.24*(1-k/0.85)).toFixed(3)+')';
+        ctx.beginPath(); ctx.moveTo(x-R,y); ctx.lineTo(x+R,y); ctx.stroke();
+      }
+      ctx.restore();
+    }
+    else if(e.kind==='hole'){
+      const r=(4+k*13)*cam.zoom;
+      ctx.save();
+      // 吸积盘
+      ctx.globalCompositeOperation='lighter';
+      const ring=ctx.createRadialGradient(x,y,r*0.9,x,y,r*3.4);
+      ring.addColorStop(0,'rgba(255,220,170,'+(0.5*(1-k*0.5))+')');
+      ring.addColorStop(0.4,'rgba(190,110,220,'+(0.22*(1-k*0.5))+')');
+      ring.addColorStop(1,'rgba(60,30,120,0)');
+      ctx.fillStyle=ring;
+      ctx.beginPath(); ctx.ellipse(x,y,r*3.4,r*3.4*cam.tilt,0,0,TAU); ctx.fill();
+      for(let a=0;a<4;a++){
+        const ang=k*4.2+a*TAU/4;
+        ctx.beginPath();
+        ctx.ellipse(x,y,r*2.3,r*2.3*cam.tilt,ang,0,Math.PI*1.2);
+        ctx.strokeStyle='rgba(255,'+(160+a*22)+',110,'+(0.5*(1-k))+')';
+        ctx.lineWidth=(2.2-k)*cam.zoom;
+        ctx.stroke();
+      }
+      // 引力透镜环
+      ctx.strokeStyle='rgba(255,235,200,'+(0.6*(1-k))+')';
+      ctx.lineWidth=1.1;
+      ctx.beginPath(); ctx.arc(x,y,r*1.7,0,TAU); ctx.stroke();
+      // 视界
+      ctx.globalCompositeOperation='source-over';
+      const gg=ctx.createRadialGradient(x,y,r*0.5,x,y,r*2.2);
+      gg.addColorStop(0,'rgba(0,0,4,1)');
+      gg.addColorStop(0.5,'rgba(6,2,16,0.92)');
+      gg.addColorStop(1,'rgba(8,3,22,0)');
+      ctx.fillStyle=gg;
+      ctx.beginPath(); ctx.arc(x,y,r*2.2,0,TAU); ctx.fill();
+      ctx.beginPath(); ctx.arc(x,y,r,0,TAU);
+      ctx.fillStyle='#000104'; ctx.fill();
+      ctx.strokeStyle='rgba(255,205,160,'+(0.8*(1-k*0.5))+')';
+      ctx.lineWidth=1.2; ctx.stroke();
+      ctx.restore();
+    }
+    else if(e.kind==='sophon'){
+      ctx.save();
+      const R=(10+k*72)*cam.zoom;
+      // 光幕
+      const g2=ctx.createRadialGradient(x,y,0,x,y,R);
+      g2.addColorStop(0,'rgba(170,140,255,'+(0.16*(1-k))+')');
+      g2.addColorStop(1,'rgba(120,90,240,0)');
+      ctx.fillStyle=g2; ctx.beginPath(); ctx.arc(x,y,R,0,TAU); ctx.fill();
+      ctx.strokeStyle='rgba(198,170,255,'+(0.85*(1-k))+')';
+      ctx.lineWidth=1.2;
+      for(let i=0;i<3;i++){
+        ctx.beginPath(); ctx.arc(x,y,R*(1-i*0.28),0,TAU); ctx.stroke();
+      }
+      // 转动网格
+      ctx.save();
+      ctx.translate(x,y); ctx.rotate(now*0.6);
+      ctx.strokeStyle='rgba(160,130,250,'+(0.3*(1-k))+')';
+      ctx.lineWidth=0.6;
+      ctx.beginPath();
+      for(let i=-2;i<=2;i++){
+        ctx.moveTo(i*R*0.34,-R); ctx.lineTo(i*R*0.34,R);
+        ctx.moveTo(-R,i*R*0.34); ctx.lineTo(R,i*R*0.34);
+      }
+      ctx.stroke();
+      ctx.restore();
+      // 智子本体：横向流动的光丝
+      ctx.strokeStyle='rgba(230,215,255,'+(0.5*(1-k))+')';
+      ctx.lineWidth=1;
+      for(let i=0;i<5;i++){
+        const yy=y+Math.sin(now*3+i)*R*0.4;
+        ctx.beginPath();
+        ctx.moveTo(x-R*0.8*(0.3+((now*0.7+i*0.2)%1)),yy);
+        ctx.lineTo(x-R*0.8*(0.3+((now*0.7+i*0.2)%1))+R*0.5,yy);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+}
+
+/* ================= 主循环 ================= */
+let fpsAcc=0,fpsN=0,fpsCool=0;
+function adaptRes(dt){
+  fpsAcc+=dt; fpsN++;
+  fpsCool-=dt;
+  if(fpsAcc<1.2) return;
+  const fps=fpsN/fpsAcc; fpsAcc=0; fpsN=0;
+  if(fpsCool>0) return;
+  if(fps<20&&RS>0.78){ RS=Math.max(0.78,RS*0.86); fpsCool=2.4; resize(); }
+  else if(fps>52&&RS<1){ RS=Math.min(1,RS*1.10); fpsCool=3.0; resize(); }
+}
+function loop(ts){
+  if(!lastT) lastT=ts;
+  let dt=(ts-lastT)/1000;
+  lastT=ts;
+  if(dt>0.1) dt=0.1;
+  now=ts/1000;
+  adaptRes(dt);
+
+  // 相机缓动
+  if(S.phase==='intro'||S.phase==='over'){
+    if(!userInteracted){
+      cam.tyaw+=dt*0.075;
+      cam.ttilt=0.6+Math.sin(now*0.33)*0.19;   // 呼吸式俯仰，强化立体感
+    }
+  }else{
+    // 松手后的惯性余转
+    if(pointers.size===0&&Math.abs(yawVel)>0.0008){
+      cam.tyaw+=yawVel*dt;
+      yawVel*=Math.pow(0.90,dt*60);
+    }else if(pointers.size===0){ yawVel=0; }
+  }
+  cam.yaw+=(cam.tyaw-cam.yaw)*Math.min(1,dt*7);
+  cam.tilt+=(cam.ttilt-cam.tilt)*Math.min(1,dt*7);
+  cam.zoom+=(cam.tzoom-cam.zoom)*Math.min(1,dt*6);
+
+  // 回合
+  if(S.phase==='play'&&!S.paused){
+    S.timer+=dt;
+    if(S.timer>=TURN_SEC){ S.timer=0; nextTurn(); }
+  }
+  const tb=document.getElementById('tickBar');
+  tb.style.transform='scaleX('+clamp(1-S.timer/TURN_SEC,0,1).toFixed(3)+')';
+
+  updateParts(dt);
+
+  // 绘制
+  ctx.clearRect(0,0,W,H);
+  if(skyCanvas){
+    ctx.save();
+    const px=Math.sin(cam.yaw)*10, py=Math.cos(cam.tilt)*6;
+    ctx.drawImage(skyCanvas,-6+px,-6+py,W+12,H+12);
+    ctx.restore();
+  }
+  drawGlow();
+  drawStars();
+  paintBigPlanet();
+  drawParts();
+  drawEffects(dt);
+
+  requestAnimationFrame(loop);
+}
+
+/* ================= 交互 ================= */
+const pointers=new Map();
+let dragBase=null, moved=false, lastDist=0, lastMoveT=0;
+
+cv.addEventListener('pointerdown',e=>{
+  if(document.getElementById('logPanel').classList.contains('show')) setLog(false);
+  try{ cv.setPointerCapture(e.pointerId); }catch(err){}
+  pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(pointers.size===1){ dragBase={yaw:cam.tyaw,tilt:cam.ttilt,x:e.clientX,y:e.clientY}; moved=false; yawVel=0; lastMoveT=performance.now(); }
+  if(pointers.size===2){
+    const it=[...pointers.values()];
+    lastDist=Math.hypot(it[0].x-it[1].x,it[0].y-it[1].y);
+  }
+});
+cv.addEventListener('pointermove',e=>{
+  const p=pointers.get(e.pointerId);
+  if(!p) return;
+  const dx=e.clientX-p.x, dy=e.clientY-p.y;
+  p.x=e.clientX; p.y=e.clientY;
+
+  if(pointers.size===1&&dragBase){
+    const dxAll=Math.abs(e.clientX-dragBase.x)+Math.abs(e.clientY-dragBase.y);
+    if(dxAll>6){ moved=true; userInteracted=true; }
+    // 跟手：向右拖，星图跟着向右转（此前方向取反了）
+    const nextYaw=dragBase.yaw-(e.clientX-dragBase.x)*0.0062;
+    const tNow=performance.now();
+    const dtM=Math.max(12,tNow-lastMoveT)/1000;
+    lastMoveT=tNow;
+    yawVel=clamp((nextYaw-cam.tyaw)/dtM*0.5,-4,4);
+    cam.tyaw=nextYaw;
+    cam.ttilt=clamp(dragBase.tilt+(e.clientY-dragBase.y)*0.0022,0.18,1.05);
+  }else if(pointers.size===2){
+    const it=[...pointers.values()];
+    const d=Math.hypot(it[0].x-it[1].x,it[0].y-it[1].y);
+    if(lastDist>0){
+      cam.tzoom=clamp(cam.tzoom*(d/lastDist),0.55,2.4);
+    }
+    lastDist=d; moved=true;
+  }
+});
+cv.addEventListener('pointerup',e=>{
+  const had=pointers.get(e.pointerId);
+  pointers.delete(e.pointerId);
+  if(pointers.size<2) lastDist=0;
+  if(had&&!moved&&S.phase==='play'){
+    hitTest(e.clientX,e.clientY);
+  }
+  dragBase=null;
+});
+cv.addEventListener('pointercancel',e=>{pointers.delete(e.pointerId);dragBase=null;lastDist=0;});
+cv.addEventListener('wheel',e=>{
+  e.preventDefault();
+  cam.tzoom=clamp(cam.tzoom*(e.deltaY>0?0.92:1.08),0.55,2.4);
+},{passive:false});
+
+function hitTest(px,py){
+  let best=null,bd=1e9;
+  const th=Math.max(26,18*cam.zoom);
+  S.stars.forEach(s=>{
+    const d=Math.hypot(s._sx-px,s._sy-py);
+    if(d<th&&d<bd){bd=d;best=s;}
+  });
+  if(best){ selectStar(best); }
+  else { closeSheet(); }
+}
+
+function selectStar(s){
+  S.selected=s;
+  renderSheet();
+  document.getElementById('sheet').classList.add('show');
+}
+function closeSheet(){
+  S.selected=null;
+  document.getElementById('sheet').classList.remove('show');
+}
+document.getElementById('sClose').addEventListener('click',closeSheet);
+
+/* ================= 航程 ================= */
+function computeDist(){
+  const d=new Array(S.stars.length).fill(Infinity);
+  const q=[];
+  S.stars.forEach(s=>{ if(s.owner==='me'&&s.state==='alive'){d[s.id]=0;q.push(s.id);} });
+  for(let h=0;h<q.length;h++){
+    const u=q[h];
+    S.adj[u].forEach(v=>{
+      if(d[v]>d[u]+1){ d[v]=d[u]+1; q.push(v); }
+    });
+  }
+  S.dist=d;
+  // 不可达（孤立）星系：按星图直线距离折算远征跳数，保证没有永远够不到的残党
+  S.stars.forEach(s=>{
+    if(d[s.id]!==Infinity){ s.far=0; return; }
+    let best=Infinity;
+    S.stars.forEach(o=>{
+      if(o.owner==='me'&&o.state==='alive'){
+        const e=Math.hypot(o.x-s.x,o.y-s.y);
+        if(e<best) best=e;
+      }
+    });
+    s.far=best===Infinity?9:Math.max(4,Math.ceil(best/70));
+  });
+  // 已知：航程 <=3
+  S.stars.forEach(s=>{
+    if(d[s.id]<=3 && s.state!=='flattened') s.known=true;
+    if(s.owner==='me') s.known=true;
+  });
+}
+
+/* ================= 指令 ================= */
+const WEAPONS={
+  recon:{name:'深空探测',cost:{e:26},cd:0,desc:'E 26'},
+  colonize:{name:'殖民',cost:{m:0},cd:1,desc:'按航程'},
+  fortify:{name:'加固掩体',cost:{m:46},cd:1,desc:'M 46'},
+  decoy:{name:'引力波诱饵',cost:{e:90},cd:4,desc:'E 90 · 暴露 -20'},
+  flare:{name:'恒星耀斑',cost:{m:50,e:40},cd:2,desc:'M 50 E 40 · 需 Ⅱ'},
+  sophon:{name:'智子封锁',cost:{e:70},cd:3,desc:'E 70 · 需 Ⅱ'},
+  photon:{name:'光粒打击',cost:{m:40,e:60},cd:2,desc:'M 40 E 60 · 需 Ⅱ'},
+  stamp:{name:'思想钢印',cost:{m:60,e:110},cd:4,desc:'M 60 E 110 · 需 Ⅱ'},
+  black:{name:'光速黑域',cost:{m:120,e:160},cd:3,desc:'M 120 E 160 · 需 Ⅲ'},
+  foil:{name:'二向箔',cost:{m:130,e:95},cd:5,desc:'M 130 E 95 · 需 Ⅲ'},
+  hole:{name:'人造奇点',cost:{m:190,e:130},cd:6,desc:'M 190 E 130 · 需 Ⅳ'},
+  vacc:{name:'真空衰变',cost:{m:260,e:200},cd:7,desc:'M 260 E 200 · 需 Ⅳ'},
+  curse:{name:'咒语 · 广播坐标',cost:{m:60,e:120},cd:6,desc:'M 60 E 120 · 需 Ⅲ'},
+  truce:{name:'绥靖 · 沉默协议',cost:{m:100,e:80},cd:5,desc:'M 100 E 80 · 需 Ⅱ'}
+};
+
+function expUp(x){
+  if(x>0&&S.trait&&S.trait.k==='stealth') x*=0.6;
+  S.exposure=clamp(S.exposure+x*diffCfg().exp,0,100);
+  if(S.exposure>(S.maxExpo||0)) S.maxExpo=S.exposure;
+}
+
+function canPay(c){
+  if((c.m||0)>S.matter) return false;
+  if((c.e||0)>S.energy) return false;
+  return true;
+}
+
+/* ================= 阶段任务：每 2–4 个回合给一次“做完了”的即时反馈 ================= */
+const QUESTS=[
+  {id:'col2',  n:'殖民 2 个星系',   need:2, of:()=>S.colCount,  rw:{m:90}},
+  {id:'recon2',n:'探测 2 个未知星系',need:2, of:()=>S.reconCount,rw:{e:85}},
+  {id:'kill1', n:'抹掉 1 个文明',   need:1, of:()=>S.kills,     rw:{m:120,e:90}},
+  {id:'fort2', n:'加固 2 次掩体',   need:2, of:()=>S.fortCount, rw:{m:70,e:40}},
+  {id:'lvup',  n:'把文明提升 1 级', need:1, of:()=>S.level,     rw:{m:150,e:120}}
+];
+let qIdx=0;
+function newQuest(){
+  for(let g=0;g<QUESTS.length;g++){
+    const q=QUESTS[qIdx%QUESTS.length]; qIdx++;
+    if(q.id==='lvup'&&(S.level||1)>=5) continue;
+    S.quest={id:q.id,n:q.n,need:q.need,of:q.of,base:q.of(),rw:q.rw};
+    return;
+  }
+}
+function questProg(){
+  const q=S.quest; if(!q||!q.of) return null;
+  const cur=q.of()-q.base;
+  return {cur:clamp(cur,0,q.need),done:cur>=q.need};
+}
+function questMul(){ return [1.25,1.0,0.85,0.70][S.diff==null?1:S.diff]; }
+function questReward(q){
+  const k=questMul(), rw=(q&&q.rw)||{};
+  return {m:Math.round((rw.m||0)*k), e:Math.round((rw.e||0)*k)};
+}
+function questTick(){
+  const p=questProg();
+  if(!p||!p.done) return;
+  const q=S.quest, rw=questReward(q);
+  if(rw.m) S.matter+=rw.m;
+  if(rw.e) S.energy+=rw.e;
+  const got=[rw.m?'M+'+rw.m:null,rw.e?'E+'+rw.e:null].filter(Boolean).join(' ');
+  addLog('阶段完成 · '+q.n+(got?' · '+got:''),'gold');
+  toast('阶段完成 · '+q.n+(got?'  '+got:''),'gold');
+  S.questDone=(S.questDone||0)+1;
+  newQuest();
+}
+/* ---- 银河电报：让银河看起来是活的，而不是背景板 ---- */
+function intelTick(){
+  if(S.turn%4!==0) return;
+  const hot=S.stars.filter(a=>a.civ&&a.owner!=='me'&&a.state==='alive'&&(a.level>=3));
+  if(hot.length){
+    const t=pick(hot);
+    addLog('银河电报 · '+t.name+' 的 '+rootCiv(t.civ)+' 已到 '+LV_NAME[t.level]+' 级，'
+      +(t.level>=4?'开始动用恒星级的武器。':'正在向星系外投射力量。'),'cool');
+  }
+  const th=S.threatCount||0;
+  if(th>=3) addLog('银河电报 · '+th+' 个文明正在计算你的坐标，红色的环就是它们的视线。','warn');
+  else if(th>0) addLog('银河电报 · '+th+' 个文明对你的航道表现出兴趣。','');
+}
+
+/* ---- 威胁雷达：谁在盘算你 ---- */
+function threatScan(){
+  const list=[];
+  const exp=(S.exposure||0);
+  S.stars.forEach(a=>{
+    if(!a.civ||a.owner==='me'||a.state!=='alive'||a.truce>0) return;
+    const g=a.grudge||0;
+    const hot=(g>=5)||(exp>=66)||(a.temper===1&&g>=1)||(exp>=52&&g>=2)||((a.level||1)>=S.level&&g>=3);
+    if(!hot) return;
+    if(aiNeighbors(a,2).some(t=>t.owner==='me')) list.push(a);
+  });
+  list.sort((x,y)=>(y.grudge||0)-(x.grudge||0));
+  const ids={};
+  list.slice(0,7).forEach(a=>{ ids[a.id]=1; });   // 星图只标最凶的七个，避免满屏红圈
+  S.threatIds=ids;
+  S.threatCount=list.length;
+}
+
+function renderSheet(){
+  const s=S.selected;
+  if(!s) return;
+  document.getElementById('sName').textContent=s.name;
+  const sub=[];
+  if(s.state==='flattened') sub.push('二维化 · 时间停止');
+  else if(s.state==='molten') sub.push('恒星已死 · 熔毁');
+  else if(s.state==='consumed') sub.push('奇点 · 事件视界');
+  else if(s.state==='dark') sub.push('黑域 · 光速边界之内');
+  else if(s.owner==='me') sub.push(s.id===S.homeId?'母星系 · 你的文明':'你的殖民地'+(s.vassal?'（归顺）':''));
+  else if(s.civ) sub.push(s.civ+' · '+LV_NAME[s.level]+'级');
+  else if(s.level===0) sub.push('无文明 · 可殖民');
+  if(s.owner==='me'&&S.trait){
+    sub.push(S.civName+' · '+S.trait.n);
+  }
+  const hStar=S.stars[S.homeId];
+  const dly=lyTo(s);
+  sub.push(s.id===S.homeId?'本星系':('距 '+hStar.name+' '+dly.toFixed(2)+' 光年'));
+  if(s.sp) sub.push('光谱 '+s.sp);
+  if(!s.known) sub.push('未探测');
+  document.getElementById('sSub').textContent=sub.join(' · ');
+
+  // 文明情报：性格 / 仇恨 / 咒语 / 停战
+  const meta=document.getElementById('sMeta');
+  const mline=[];
+  if(s.civ&&s.state==='alive'&&s.owner!=='me'){
+    mline.push('<span>性格 <b>'+TEMPER_NAME[s.temper||0]+'</b></span>');
+    const gr=s.grudge||0;
+    const gt=gr>6?'极高':gr>3?'高':gr>1?'中':'低';
+    mline.push('<span>对你的仇恨 <b'+(gr>3?' class="hi"':'')+'>'+gt+'</b></span>');
+  }
+  if(s.cursed>0) mline.push('<span class="bad">坐标已被广播 · '+s.cursed+' 回合内遭围攻</span>');
+  if(s.truce>0) mline.push('<span class="ok">与你停战 · 剩 '+s.truce+' 回合</span>');
+  meta.innerHTML=mline.join('');
+  meta.style.display=mline.length?'flex':'none';
+
+  // 天体：按实际观测列出该星系的天体
+  const bodies=document.getElementById('sBodies');
+  if(s.pl&&s.pl.length){
+    bodies.innerHTML='<span class="bk">天体</span>'+s.pl.map(x=>'<span class="bc">'+x+'</span>').join('');
+    bodies.style.display='flex';
+  }else{ bodies.innerHTML=''; bodies.style.display='none'; }
+
+  const dd=S.dist[s.id];
+  const isMineStar=s.owner==='me';
+  const lvText=isMineStar?((ROMAN[S.level-1]||'Ⅴ')+' '+LV_NAME[S.level]):(s.state==='alive'?(s.level?ROMAN[s.level-1]+' 级':'—'):'—');
+  const lvSub=isMineStar?('科研 '+researchProgress()+'%'):(s.civ&&s.state==='alive'?'文明':'');
+  const stats=[
+    ['航程', hopOf(s)+(hopOf(s)>3?' 跳':'')],
+    ['等级', lvText, lvSub],
+    ['人口', s.pop?s.pop+' 亿':'—', '体量 · 决定歌者与迁都优先级'],
+    ['掩体', s.state==='alive'?Math.max(0,Math.round(s.defense)):'—', isMineStar?('/ 上限 '+Math.round(fortCapOf(s))):'']
+  ];
+  document.getElementById('sStats').innerHTML=stats.map(x=>
+    '<div class="st"><div class="k">'+x[0]+'</div><div class="v mono">'+x[1]+'</div>'
+    +(x[2]?'<div class="s">'+x[2]+'</div>':'')+'</div>'
+  ).join('');
+
+  // 文明等级说明条：讲清“等级是干嘛的”，并可直接升级
+  const un=document.getElementById('sUnlock');
+  if(S.phase==='play'&&isMineStar&&S.level<5){
+    const rc=researchCost();
+    un.innerHTML='<div class="u1"><b>文明 '+ROMAN[S.level-1]+' 级 · '+LV_NAME[S.level]+'</b>'
+      +'<span class="u2">产能 +'+Math.round((lvBoost()-1)*100)+'% · 母星掩体上限 '+lvFortCap()+'</span></div>'
+      +'<div class="u3">科研 <span class="cost">M '+rc.m+' / E '+rc.e+'</span>（'+researchProgress()+'%）'
+      +'<span class="tap">点此升级</span></div>'
+      +'<div class="u4">'+LV_UNLOCK[S.level]+'</div>';
+    un.classList.add('show');
+    un.onclick=()=>doResearch(true);
+  }else if(S.phase==='play'&&isMineStar){
+    un.innerHTML='<div class="u1"><b>文明 Ⅴ 级 · 歌者的门槛</b><span class="u2">产能 +'+Math.round((lvBoost()-1)*100)+'%</span></div><div class="u4">全谱武器开放</div>';
+    un.classList.add('show'); un.onclick=null;
+  }else{
+    un.classList.remove('show'); un.innerHTML=''; un.onclick=null;
+  }
+
+  // 指令（按「你的星系 / 进攻 / 谋略」分组）
+  const acts=[];
+  const alive=s.state==='alive';
+  if(!s.known){
+    acts.push(mkAct('recon',s.far?'远征探测 · '+s.far+' 跳':'深空探测',{e:s.far?Math.round(WEAPONS.recon.cost.e*2):WEAPONS.recon.cost.e},WEAPONS.recon.cd,'',!canPay({e:s.far?Math.round(WEAPONS.recon.cost.e*2):WEAPONS.recon.cost.e})));
+    document.getElementById('sActs').innerHTML=acts.join('');
+    bindActs(); return;
+  }
+  const G=t=>'<div class="agrp">'+t+'</div>';
+  const targetable = alive && s.owner!=='me' && s.id!==S.homeId;
+  const gSelf=[], gAtk=[], gTac=[];
+
+  if(alive&&!s.owner&&!s.civ){
+    const c=colonizeCost(hopOf(s),lyTo(s),s);
+    gSelf.push(mkAct('colonize','殖民 '+s.name,{m:c},1,'gold',S.matter<c||S.cd.colonize>0));
+  }
+  if(alive&&s.owner==='me'){
+    if(S.level<5){
+      const rc=researchCost();
+      gSelf.push(mkAct('research','科研升级 '+ROMAN[S.level-1]+' → '+ROMAN[S.level],{m:rc.m,e:rc.e},0,'gold',!canPay({m:rc.m,e:rc.e})));
+    }
+    gSelf.push(mkAct('fortify','加固掩体',WEAPONS.fortify.cost,1,'',!canPay(WEAPONS.fortify.cost)||S.cd.fortify>0));
+    if(s.state==='dark') gSelf.push(mkAct('unveil','解除黑域',{},2,'',S.cd.unveil>2));
+  }
+  if(s.known&&(s.state==='alive'||s.state==='dark')){
+    gSelf.push(mkAct('decoy','引力波诱饵',WEAPONS.decoy.cost,4,'',!canPay(WEAPONS.decoy.cost)||S.cd.decoy>0,1));
+  }
+
+  if(targetable){
+    const K=(k)=>{ const c=strikeCost(k,s); return [c,!canPay(c)]; };
+    let cc;
+    cc=K('flare');  gAtk.push(mkAct('flare','恒星耀斑',cc[0],2,'danger',cc[1]||S.cd.flare>0||S.level<2,2));
+    cc=K('photon'); gAtk.push(mkAct('photon','光粒打击',cc[0],2,'danger',cc[1]||S.cd.photon>0||S.level<2,2));
+    cc=K('foil');   gAtk.push(mkAct('foil','二向箔',cc[0],5,'danger',cc[1]||S.cd.foil>0||S.level<3,3));
+    cc=K('hole');   gAtk.push(mkAct('hole','人造奇点',cc[0],6,'danger',cc[1]||S.cd.hole>0||S.level<4,4));
+    cc=K('vacc');   gAtk.push(mkAct('vacc','真空衰变',cc[0],7,'danger',cc[1]||S.cd.vacc>0||S.level<4,4));
+
+    const sr=Math.round(subdueRate(s,'sophon')*100), st2=Math.round(subdueRate(s,'stamp')*100);
+    cc=K('sophon'); gTac.push(mkAct('sophon','智子封锁 · 归顺 '+sr+'%',cc[0],3,'',cc[1]||S.cd.sophon>0||S.level<2,2));
+    cc=K('stamp');  gTac.push(mkAct('stamp','思想钢印 · 归顺 '+st2+'%',cc[0],4,'',cc[1]||S.cd.stamp>0||S.level<2,2));
+    cc=K('black');  gTac.push(mkAct('black','光速黑域',cc[0],3,'',cc[1]||S.cd.black>0||S.level<3,3));
+    if(s.civ){
+      cc=K('curse'); gTac.push(mkAct('curse','咒语 · 广播坐标',cc[0],6,'danger',cc[1]||S.cd.curse>0||S.level<3,3));
+      cc=K('truce'); gTac.push(mkAct('truce','绥靖 · 沉默协议',cc[0],5,'gold',cc[1]||S.cd.truce>0||S.level<2,2));
+    }
+  }
+
+  if(gSelf.length){
+    const ic=income();
+    acts.push(G('你的星系 · 每回合 M+'+ic.m+' / E+'+ic.e)+gSelf.join(''));
+  }
+  if(gAtk.length) acts.push(G('进 攻 · 航程折算 ×'+strikeMul(s).toFixed(2))+gAtk.join(''));
+  if(gTac.length) acts.push(G('谋 略 · 航程折算 ×'+strikeMul(s).toFixed(2))+gTac.join(''));
+  document.getElementById('sActs').innerHTML=acts.join('');
+  bindActs();
+}
+
+const TRAITS=[
+  {k:'expand', n:'拓荒者', d:'殖民成本 −25%'},
+  {k:'hunter', n:'猎手',   d:'每次开火额外打掉 18 掩体'},
+  {k:'stealth',n:'隐匿者', d:'暴露增长 −40%'},
+  {k:'scholar',n:'学者',   d:'科研成本 −30%'},
+  {k:'fort',   n:'筑垒者', d:'掩体每回合修复 +8'}
+];
+function traitOf(civ){
+  const fixed={'人类文明':'expand','三体文明':'hunter','比邻文明':'stealth','巴纳德文明':'fort'};
+  if(fixed[civ]) return TRAITS.find(t=>t.k===fixed[civ]);
+  return TRAITS[fnv(civ||'x')%TRAITS.length];
+}
+function colonizeCost(d,ly,st){
+  let c=46+(d-1)*16+Math.round((ly||0)*0.7);
+  if(S.trait&&S.trait.k==='expand') c=Math.round(c*0.75);
+  if(S.gate>0) c=Math.round(c*0.6);
+  if(st&&st.sophonMark>0) c=Math.round(c*0.65);   // 智子锁死之后，接管几乎不需要谈判
+  return c;
+}
+
+/* 需要跨星际投送的手段：成本按航程折算（就近原则） */
+const DIST_KEYS={flare:1,photon:1,foil:1,hole:1,vacc:1,sophon:1,stamp:1,black:1,curse:1,truce:1};
+/* 每件手段会把你的坐标放大多少：小武器不该和重武器一个价 */
+const SAFE_KEYS={foil:1,hole:1,vacc:1,curse:1};
+const EXPOS={flare:6,photon:9,foil:17,hole:24,vacc:30,sophon:3,stamp:6,black:-8,curse:15,truce:4,decoy:-20};
+function mkAct(key,label,cost,cd,cls,disabled,req){
+  const parts=[];
+  if(cost.m) parts.push('M '+cost.m);
+  if(cost.e) parts.push('E '+cost.e);
+  const ex=EXPOS[key];
+  if(ex){
+    const mul=(DIST_KEYS[key]&&S.selected)?strikeMul(S.selected):1;
+    const dk=diffCfg().exp*((S.trait&&S.trait.k==='stealth')?0.6:1);
+    const v=Math.round(ex*mul*dk);
+    if(v) parts.push('暴露 '+(v>0?'+':'−')+Math.abs(v));
+  }
+  let c=parts.join(' · ');
+  if(req&&S.level<req) c='需 '+ROMAN[req-1]+' 级';
+  if(S.cd[key]>0) c='还需 '+S.cd[key]+' 回合';
+  return '<button class="act '+(cls||'')+'" data-k="'+key+'" '+(disabled?'disabled':'')+'>'
+    +'<span class="t">'+label+'</span><span class="c">'+c+'</span></button>';
+}
+const ATK_KEYS={flare:1,photon:1,foil:1,hole:1,vacc:1,stamp:1,black:1,sophon:1};
+/* 使用后自动收起面板，回到星系图 */
+const AUTO_CLOSE={flare:1,photon:1,foil:1,hole:1,vacc:1,sophon:1,stamp:1,black:1,curse:1,truce:1,decoy:1};
+function strikeMul(s){
+  if(!s) return 1;
+  return clamp(0.72+lyTo(s)/60,0.72,2.0);
+}
+function strikeCost(key,s){
+  const w=WEAPONS[key];
+  if(!w||!w.cost) return {m:0,e:0};
+  let mul=strikeMul(s);
+  // 组合技：坐标已被广播的目标，打起来更省 —— 情报本身就是武器
+  if(s&&s.cursed>0) mul*=0.85;
+  return {m:Math.round((w.cost.m||0)*mul), e:Math.round((w.cost.e||0)*mul)};
+}
+function bindActs(){
+  document.querySelectorAll('#sActs .act').forEach(b=>{
+    b.onclick=()=>{
+      const t=S.selected, k=b.dataset.k;
+      doAction(k);
+      if(AUTO_CLOSE[k]) setTimeout(()=>{ if(S.phase==='play'&&S.cd[k]>0) closeSheet(); },150);
+      if(ATK_KEYS[k]&&t&&t.civ&&t.owner!=='me'&&t.state==='alive'){
+        if(S.trait&&S.trait.k==='hunter'&&t.state==='alive') t.defense=Math.max(0,t.defense-18);
+        t.grudge=Math.min(24,(t.grudge||0)+2+(t.level||0));
+        if(t.truce>0) t.truce=0;
+      }
+    };
+  });
+}
+
+function doAction(k){
+  const s=S.selected;
+  if(!s||S.phase!=='play'||S.paused) return;
+  if(k==='research'){ doResearch(true); renderHUD(); if(S.selected) renderSheet(); return; }
+  let w=WEAPONS[k];
+  if(!w) return;
+  if(SET.safe&&SAFE_KEYS[k]){
+    const nowt=performance.now();
+    if(!(safeKey===k&&nowt-safeT<3000)){
+      safeKey=k; safeT=nowt;
+      toast('重武器 · 再点一次确认「'+w.name+'」','warn');
+      return;
+    }
+  }
+  if(DIST_KEYS[k]&&w.cost){ w=Object.assign({},w,{cost:strikeCost(k,s)}); }
+  if(S.cd[k]>0){ toast('该手段尚在冷却','warn'); return; }
+
+  if(k==='recon'){
+    const rc=s.far?{e:Math.round(w.cost.e*2)}:w.cost;
+    if(!canPay(rc)){ toast(s.far?'远征探测需要更多能量':'能量不足','warn'); return; }
+    S.energy-=rc.e; s.known=true;
+    S.reconCount=(S.reconCount||0)+1; discover(s);
+    addLog(`深空阵列锁定 ${s.name}，返回一组可疑的射电谱线。`,'cool');
+    toast('已探测 '+s.name);
+    S.cd[k]=w.cd; renderHUD(); renderSheet(); return;
+  }
+
+  if(k==='colonize'){
+    const c=colonizeCost(hopOf(s),lyTo(s),s);
+    if(S.matter<c){ toast('物质不足','warn'); return; }
+    S.matter-=c; s.owner='me'; s.vassal=false; s.known=true; s.level=1; s.pop=30; s.defense=28;
+    S.colCount=(S.colCount||0)+1;
+    if(s.ruin){ S.ruinCol=(S.ruinCol||0)+1; if(S.ruinCol>=3) achieve('ruin3'); }
+    S.cd.colonize=1;
+    spawnParticles(s.x,s.y,s.z,14,'242,205,123');
+    addLog(`殖民船抵达 ${s.name}，第一座穹顶亮起灯。`,'gold');
+    // 殖民成功顺带测绘周边：邻居立刻可见，省掉反复探测的等待
+    let rev=0;
+    (S.adj[s.id]||[]).forEach(id=>{ const n=S.stars[id]; if(n&&!n.known){ n.known=true; rev++; } });
+    if(rev){ addLog('殖民船顺路测绘了 '+rev+' 个邻近星系的航道。','cool'); toast('周边 '+rev+' 个星系已测绘','cool'); }
+    toast(s.name+' 已殖民','gold');
+    computeDist(); renderHUD(); renderSheet(); return;
+  }
+
+  if(k==='unveil'){
+    if(s.state!=='dark'||s.owner!=='me'){ toast('只能解除自己的黑域','warn'); return; }
+    s.state='alive';
+    S.exposure=clamp(S.exposure+6,0,100);
+    S.cd.unveil=2;
+    addLog(`${s.name} 的光速边界被拆开。星光重新流出去，也把坐标重新流了出去。`,'warn');
+    toast('黑域已解除 · 暴露 +6','warn');
+    renderHUD(); renderSheet(); return;
+  }
+  if(k==='fortify'){
+    if(!canPay(w.cost)){ toast('物质不足','warn'); return; }
+    S.matter-=w.cost.m; s.defense=Math.min(fortCapOf(s),s.defense+34); S.cd.fortify=1;
+    S.fortCount=(S.fortCount||0)+1;
+    addLog(`${s.name} 的掩体被加厚到 ${Math.round(s.defense)}，藏进了行星背面。`,'');
+    renderHUD(); renderSheet(); return;
+  }
+
+  // ---- 武器 ----
+  if(k==='sophon'){
+    if(S.level<2){ toast('文明等级不足','warn'); return; }
+    if(!canPay(w.cost)){ toast('能量不足','warn'); return; }
+    S.energy-=w.cost.e; S.cd[k]=w.cd;
+    s.sophonMark=2;   // 组合技：科技被锁死的星系，接下来 2 回合更容易接管
+    addLog(`两颗智子被展开到 ${s.name}，它们的对撞机从此只会给出错误答案。`,'cool');
+    S.effects.push({kind:'sophon',t:0,dur:2,st:s,scale:1});
+    const before=s.level;
+    s.level=Math.max(1,s.level-1); s.pop=Math.max(6,Math.round(s.pop*0.5)); s.defense*=0.6;
+    s.hue=s.level===1?198:176;
+    const cap=Math.random()<subdueRate(s,'sophon');
+    if(cap){
+      s.owner='me'; s.vassal=true; s.civ=null; s.known=true; s.level=1; s.defense=18;
+      s.hue=42;
+      addLog(`${s.name} 的文明在自我怀疑中崩解，残存的议团向你宣誓归顺。`,'gold'); achieve('vassal');
+      toast(s.name+' 归顺','gold');
+    }else{
+      addLog(`${s.name} 的科技被锁死，${LV_NAME[before]}级文明退回 ${LV_NAME[s.level]}级。`,'cool');
+      toast('科技封锁生效','cool');
+    }
+    computeDist(); renderHUD(); renderSheet(); return;
+  }
+
+  if(k==='photon'){
+    if(S.level<2){ toast('文明等级不足','warn'); return; }
+    if(!canPay(w.cost)){ toast('物质或能量不足','warn'); return; }
+    S.matter-=w.cost.m; S.energy-=w.cost.e; S.cd[k]=w.cd;
+    S.effects.push({kind:'photon',t:0,dur:1.7,st:s});
+    setTimeout(()=>{
+      if(s.state==='alive'||s.state==='molten'){
+        s.state='molten'; s.civ=null; s.owner=null; s.defense=0; s.pop=0; s.level=0;
+        spawnParticles(s.x,s.y,s.z,40,'255,150,110');
+        S.kills++;
+        addLog(`光粒击穿 ${s.name} 的恒星。行星在 0.3 秒内汽化，只留下一个还在膨胀的壳。`,'warn');
+        toast(s.name+' 的恒星已被击穿','warn');
+        computeDist();
+      }
+    },420);
+    expUp(9);
+    renderHUD(); renderSheet(); checkEnd(); return;
+  }
+
+  if(k==='foil'){
+    if(S.level<3){ toast('需要 Ⅲ 级文明','warn'); return; }
+    if(!canPay(w.cost)){ toast('物质或能量不足','warn'); return; }
+    S.matter-=w.cost.m; S.energy-=w.cost.e; S.cd[k]=w.cd;
+    addLog(`一张二向箔在 ${s.name} 展开。光开始向平面里倾倒。`,'warn');
+    toast('二向箔已展开','warn');
+    S.effects.push({kind:'foil',t:0,dur:2.2,st:s,scale:1});
+    setTimeout(()=>{
+      flattenStar(s,false);
+      S.kills++;
+      spawnParticles(s.x,s.y,s.z,26,'220,226,236');
+      addLog(`${s.name} 被压成一幅没有厚度的画。那片灰色会自己长大。`,'warn');
+      computeDist();
+    },700);
+    expUp(17);
+    renderHUD(); renderSheet(); checkEnd(); return;
+  }
+
+  if(k==='hole'){
+    if(S.level<4){ toast('需要 Ⅳ 级文明','warn'); return; }
+    if(!canPay(w.cost)){ toast('物质或能量不足','warn'); return; }
+    S.matter-=w.cost.m; S.energy-=w.cost.e; S.cd[k]=w.cd;
+    S.effects.push({kind:'hole',t:0,dur:2.6,st:s});
+    setTimeout(()=>{
+      s.state='consumed'; s.civ=null; s.owner=null; s.defense=0; s.pop=0; s.level=0;
+      S.kills++;
+      // 吞噬最近两颗
+      const near=S.adj[s.id].map(i=>S.stars[i]).filter(t=>t.state==='alive'||t.state==='molten').slice(0,2);
+      near.forEach(t=>{
+        t.state='consumed'; t.civ=null; t.owner=null; t.defense=0; t.level=0;
+        S.effects.push({kind:'hole',t:0,dur:2.2,st:t});
+      });
+      addLog(`人造奇点在 ${s.name} 生成。附近 ${near.length} 个星系被拖进吸积盘，光都被弯成了螺旋。`,'warn');
+      toast('奇点已生成','warn');
+      computeDist();
+    },600);
+    expUp(24);
+    renderHUD(); renderSheet(); checkEnd(); return;
+  }
+
+  if(k==='flare'){
+    if(S.level<2){ toast('文明等级不足','warn'); return; }
+    if(!canPay(w.cost)){ toast('物质或能量不足','warn'); return; }
+    S.matter-=w.cost.m; S.energy-=w.cost.e; S.cd[k]=w.cd; expUp(6);
+    S.effects.push({kind:'photon',t:0,dur:1.3,st:s,scale:0.6});
+    addLog(`一束相位锁定的激光打进 ${s.name}，恒星表面撕开一道耀斑。`,'warn');
+    setTimeout(()=>{
+      if(s.state==='alive'){
+        s.defense-=Math.round(34*(s.cursed>0?1.2:1)); s.pop=Math.max(6,Math.round(s.pop*0.62));
+        if(s.defense<=0&&s.level>1){ s.level--; s.defense=22; s.hue=s.level===1?198:176; }
+        // 掩体打穿且已是末级：文明崩溃，星系成为可殖民的废墟（精准打击才能占领，不是焦土）
+        if(s.defense<=0&&s.level<=1&&s.owner!=='me'){
+          const cn=rootCiv(s.civ||'这里的文明');
+          s.civ=null; s.level=0; s.owner=null; s.pop=0; s.defense=0; s.hue=198; s.cursed=0; s.ruin=true;
+          addLog(`${cn} 的最后一批掩体塌了。${s.name} 变成一座寂静的废墟——现在可以殖民它。`,'gold');
+          toast(s.name+' 已成废墟 · 可殖民','gold');
+        }else{
+          addLog(`耀斑横扫 ${s.name} 的向阳面，${s.civ||'那里的文明'}的掩体只剩 ${Math.max(0,Math.round(s.defense))}。`,'warn');
+        }
+        renderHUD(); if(S.selected) renderSheet();
+      }
+    },420);
+    renderHUD(); renderSheet(); return;
+  }
+
+  if(k==='stamp'){
+    if(S.level<2){ toast('文明等级不足','warn'); return; }
+    if(!canPay(w.cost)){ toast('物质或能量不足','warn'); return; }
+    S.matter-=w.cost.m; S.energy-=w.cost.e; S.cd[k]=w.cd; expUp(6);
+    S.effects.push({kind:'sophon',t:0,dur:2.1,st:s,scale:1.15});
+    const ch=subdueRate(s,'stamp');
+    if(Math.random()<ch){
+      s.owner='me'; s.vassal=true; s.civ=null; s.known=true; s.level=1; s.defense=18; s.hue=42;
+      addLog(`${s.name} 上的每个人在同一秒想起同一句话：不要回答，也不要反抗。`,'gold'); achieve('vassal');
+      toast(s.name+' 归顺','gold');
+    }else{
+      s.defense*=0.72; s.level=Math.max(1,s.level-1);
+      addLog(`钢印被 ${s.name} 的记忆免疫系统撕开一角，他们开始怀疑自己的历史。`,'cool');
+      toast('钢印未能完全生效','warn');
+    }
+    computeDist(); renderHUD(); renderSheet(); return;
+  }
+
+  if(k==='black'){
+    if(S.level<3){ toast('需要 Ⅲ 级文明','warn'); return; }
+    if(!canPay(w.cost)){ toast('物质或能量不足','warn'); return; }
+    S.matter-=w.cost.m; S.energy-=w.cost.e; S.cd[k]=w.cd; expUp(-8);
+    S.effects.push({kind:'foil',t:0,dur:1.5,st:s,scale:0.7});
+    s.darkCiv=s.civ; s.state='dark'; s.civ=null; s.owner=null;
+    s.defense=0; s.pop=0; s.level=0;
+    addLog(`一圈看不见的边界包住 ${s.name}，那里的光速被压到每秒几米。外面再也看不见它，它也再看不见外面。`,'cool');
+    toast('黑域已闭合','cool');
+    computeDist(); renderHUD(); renderSheet(); return;
+  }
+
+  if(k==='vacc'){
+    if(S.level<4){ toast('需要 Ⅳ 级文明','warn'); return; }
+    if(!canPay(w.cost)){ toast('物质或能量不足','warn'); return; }
+    S.matter-=w.cost.m; S.energy-=w.cost.e; S.cd[k]=w.cd; expUp(30);
+    const extra=S.adj[s.id].map(i=>S.stars[i])
+      .filter(t=>t.id!==s.id&&(t.state==='alive'||t.state==='molten')).slice(0,2);
+    const lostMine=[s,...extra].filter(t=>t.owner==='me').length;
+    [s,...extra].forEach(t=>{
+      t.state='consumed'; t.civ=null; t.owner=null; t.defense=0; t.pop=0; t.level=0;
+      S.effects.push({kind:'hole',t:0,dur:2.4,st:t,scale:1.1});
+    });
+    S.kills++;
+    addLog(`你在一处空地启动了真空衰变。${s.name}${extra.length?' 与相邻的 '+extra.map(t=>t.name).join('、'):''} 所在的空间开始向零坠落。`,'warn');
+    if(lostMine) addLog('衰变没有分辨敌我，你自己的星系也在其中。','warn');
+    toast('真空衰变开始扩散','warn');
+    computeDist(); renderHUD(); renderSheet(); checkEnd(); return;
+  }
+
+  if(k==='curse'){
+    if(S.level<3){ toast('需要 Ⅲ 级文明','warn'); return; }
+    if(!canPay(w.cost)){ toast('物质或能量不足','warn'); return; }
+    S.matter-=w.cost.m; S.energy-=w.cost.e; S.cd[k]=w.cd;
+    s.cursed=4; s.grudge=Math.min(24,(s.grudge||0)+3);
+    expUp(15);
+    addLog(`你把 ${s.name} 的坐标编排成一段咒语，投进公共频段。银河里同时有七双眼睛转了过来。`,'warn');
+    toast('咒语已广播：'+s.name,'warn');
+    renderHUD(); renderSheet(); return;
+  }
+
+  if(k==='truce'){
+    if(S.level<2){ toast('文明等级不足','warn'); return; }
+    if(!canPay(w.cost)){ toast('物质或能量不足','warn'); return; }
+    S.matter-=w.cost.m; S.energy-=w.cost.e; S.cd[k]=w.cd;
+    s.truce=3;
+    expUp(4);
+    addLog(`你向 ${s.civ} 发去一份只有三个字符的沉默协议，对面回了一个字：可。`,'gold');
+    toast(s.civ+' 与你停战 3 回合','gold');
+    renderHUD(); renderSheet(); return;
+  }
+
+  if(k==='decoy'){
+    if(S.level<2){ toast('文明等级不足','warn'); return; }
+    if(!canPay(w.cost)){ toast('能量不足','warn'); return; }
+    S.energy-=w.cost.e; S.cd[k]=w.cd;
+    const strong=(s.state==='dark');
+    expUp(strong?-35:-20);
+    S.decoyCount=(S.decoyCount||0)+1;
+    if(S.decoyCount>=3) achieve('decoy3');
+    addLog(strong
+      ? `你把诱饵挂进 ${s.name} 的黑域边界：光速墙替你吞掉了整段坐标。`
+      : `你在 ${s.name} 的方向放出一段伪造的引力波，把你的坐标折进了噪声里。`,'cool');
+    toast(strong?'黑域诱饵 · 暴露 -35':'坐标已掺入干扰 · 暴露 -20','gold');
+    renderHUD(); renderSheet(); return;
+  }
+
+  renderHUD();
+}
+
+/* ================= 威慑：把暴露换成筹码 ================= */
+function deterBroadcast(){
+  if(S.phase!=='play') return;
+  if((S.cd.deter||0)>0){ toast('威慑广播冷却中（还需 '+S.cd.deter+' 回合）','warn'); return; }
+  if((S.exposure||0)<45){ toast('你还不够响 · 暴露到 45 以上才有人听得见','warn'); return; }
+  const weak=S.stars.filter(a=>a.civ&&a.owner!=='me'&&a.state==='alive'&&(a.level||1)<S.level&&!(a.truce>0))
+    .sort(()=>Math.random()-0.5);
+  let n=0;
+  for(const a of weak){
+    if(n>=3) break;
+    if(Math.random()<0.42){
+      a.owner='me'; a.vassal=true; a.civ=null; a.known=true; a.level=1; a.defense=18; a.hue=42;
+      a.grudge=0;
+      n++;
+      spawnParticles(a.x,a.y,a.z,10,'242,205,123');
+    }
+  }
+  S.cd.deter=4;
+  expUp(14);
+  S.stars.forEach(a=>{ if(a.civ&&a.owner!=='me'&&a.state==='alive'&&(a.level||1)>=S.level) a.grudge=Math.min(24,(a.grudge||0)+2); });
+  if(n){
+    addLog('你把自己的坐标放大到整个频段。'+n+' 个弱小的文明选择低头，插上了你的旗 —— 但所有听得见的目光也一起转了过来。','warn');
+    toast('威慑成功 · '+n+' 个文明归顺','gold');
+    achieve('vassal');
+  }else{
+    addLog('你把自己的坐标放大到整个频段。没有文明回应，可银河里的每一双眼睛都记住了这束光。','warn');
+    toast('威慑落空 · 但他们都记住你了','warn');
+  }
+  computeDist(); renderHUD(); threatScan();
+  if(S.selected) renderSheet();
+}
+function researchCost(){
+  const k=(S.trait&&S.trait.k==='scholar')?0.7:1;
+  return {m:Math.round(150*Math.pow(1.62,S.level-1)*k),e:Math.round(120*Math.pow(1.58,S.level-1)*k)};
+}
+let researchPending=0;
+function doResearch(force){
+  const need=researchCost();
+  if(S.level>=5){ toast('已达 Ⅴ 级：歌者的门槛','gold'); return; }
+  if(S.matter<need.m||S.energy<need.e){
+    toast('科研需要 M '+need.m+' / E '+need.e,'warn'); return;
+  }
+  // 二次确认，防误触
+  if(!force&&performance.now()-researchPending>2600){
+    researchPending=performance.now();
+    toast('再点一次 · 消耗 M'+need.m+' E'+need.e,'gold');
+    return;
+  }
+  researchPending=0;
+  S.matter-=need.m; S.energy-=need.e; S.level++;
+  addLog(`你的文明迈入 ${LV_NAME[S.level]} 级：全境产能 +14%，掩体上限提到 ${lvFortCap()}。${S.level===2?'光粒与智子已经可以动用了。':S.level===3?'二向箔的制造许可被通过。':S.level===4?'人造奇点的引力方程解开了。':'你已经可以根据坐标，直接改写一片星域。'}`,'gold');
+  toast('文明升至 '+LV_NAME[S.level]+' 级 · 产能 +14%','gold');
+  expUp(2);
+  renderHUD(); if(S.selected) renderSheet();
+}
+
+/* ================= HUD ================= */
+function renderHUD(){
+  document.getElementById('hTurn').textContent=String(S.turn).padStart(3,'0');
+  const hd=document.getElementById('hDiff');
+  if(hd) hd.textContent=diffCfg().n;
+  document.getElementById('hMatter').textContent=Math.round(S.matter);
+  document.getElementById('hEnergy').textContent=Math.round(S.energy);
+  document.getElementById('hLevel').textContent=(ROMAN[S.level-1]||'Ⅴ')+(window.innerWidth>560?' '+LV_NAME[S.level]:'');
+  document.getElementById('hExpBar').style.width=S.exposure+'%';
+  document.getElementById('hExp').textContent=Math.round(S.exposure);
+  const stg=expoStage(), EL=expoLines();
+  document.getElementById('hExp').style.color=EXPO_STAGE[stg].c;
+  const tag=document.getElementById('hExpTag');
+  if(tag){
+    const gap=Math.max(0,EL.hunt-Math.round(S.exposure));
+    const narrow=window.innerWidth<=560;
+    tag.textContent=stg>=3
+      ? (narrow?('巡猎 '+S.singer+' 回'):('巡猎 · '+S.singer+' 回合'))
+      : (narrow?('距'+gap):(EXPO_STAGE[stg].n+' · 距巡猎 '+gap));
+    tag.style.color=EXPO_STAGE[stg].c; tag.style.borderColor=EXPO_STAGE[stg].c+'66';
+    tag.title=diffCfg().n+'难度：巡猎线 '+EL.hunt+' · 解除线 '+EL.clear+' · 回声线 '+EL.echo;
+  }
+  const mine=ownedStars().length, tot=S.stars.length;
+  const alive=S.stars.filter(x=>x.civ&&x.state==='alive').length;
+  const th=S.threatCount||0;
+  const ctl=document.getElementById('hCtl');
+  if(ctl) ctl.innerHTML='控制 <b>'+Math.round(mine/tot*100)+'%</b> · 存续 <b>'+alive+'</b>'
+    +(th?' · <b style="color:#ff9f86">威胁 '+th+'</b>':'');
+  const rc=researchCost();
+  const can=S.level<5&&S.matter>=rc.m&&S.energy>=rc.e;
+  document.getElementById('btnResearch').classList.toggle('ready',can);
+  const pr=researchProgress();
+  const hb=document.getElementById('hLvBar');
+  if(hb) hb.style.width=(S.level>=5?100:pr)+'%';
+  const hp=document.getElementById('hLvProg');
+  if(hp) hp.textContent=S.level>=5?'已满':'科研 '+pr+'%';
+  const lb=document.getElementById('hLvBox');
+  if(lb) lb.classList.toggle('rdy',!!can);
+  renderGoal();
+  syncTop();
+}
+
+/* 常驻目标条：给玩家一个永远看得见的“下一步”，比纯数值更容易留住人 */
+function goalText(){
+  const mine=ownedStars().length, tot=S.stars.length;
+  if(S.lossMsg&&S.turn-(S.lossTurn||0)<=3) return {t:S.lossMsg,c:'danger'};
+  if(S.singerArmed&&S.singerTarget){
+    return {t:'歌者巡猎 · '+S.singerTarget.name+' 还剩 '+S.singer+' 个纪元 · 诱饵把暴露压到 '
+      +diffCfg().sClear+' 以下，或把那颗星封进黑域',c:'danger'};
+  }
+  const stg=expoStage();
+  if(stg>=2) return {t:'暴露 '+Math.round(S.exposure)+'（'+EXPO_STAGE[stg].n+'）· '+EXPO_STAGE[stg].d,c:'danger'};
+  if(S.level<2){
+    const rc0=researchCost();
+    if(S.matter>=rc0.m&&S.energy>=rc0.e) return {t:'资源够了 · 点顶部「文明」升级 Ⅰ→Ⅱ',c:'on'};
+    return {t:'目标 · 升到 Ⅱ 级，解锁恒星耀斑、光粒打击、智子封锁',c:''};
+  }
+  const q=S.quest, p=questProg();
+  if(q&&p&&!p.done){
+    const rw=questReward(q), got=[rw.m?'M+'+rw.m:null,rw.e?'E+'+rw.e:null].filter(Boolean).join(' ');
+    return {t:'阶段 · '+q.n+'（'+p.cur+'/'+q.need+'）'+(got?' · 完成得 '+got:''),c:''};
+  }
+  if(S.level<5){
+    const rc=researchCost();
+    if(S.matter>=rc.m&&S.energy>=rc.e) return {t:'资源够了 · 点顶部「文明」升级 '+ROMAN[S.level-1]+'→'+ROMAN[S.level],c:'on'};
+  }
+  if(S.level<2) return {t:'目标 · 升到 Ⅱ 级，解锁恒星耀斑、光粒打击、智子封锁',c:''};
+  if(mine<4) return {t:'目标 · 接管废墟，把疆域扩到 4 个星系（'+mine+'/4）',c:''};
+  const pct=Math.round(mine/tot*100);
+  return {t:'目标 · 控制率 '+pct+'% → 72% 银河易主，或清除所有敌对文明',c:''};
+}
+function syncTop(){
+  const hi=document.querySelector('.hud-inner');
+  if(!hi) return;
+  const b=Math.round(hi.getBoundingClientRect().bottom)+10;
+  const tb=document.getElementById('tools');
+  if(tb) tb.style.top=b+'px';
+  const lg=document.querySelector('.legend');
+  if(lg) lg.style.top=(b+2)+'px';
+}
+
+function renderGoal(){
+  const el=document.getElementById('hGoal');
+  if(!el||S.phase!=='play'){ if(el) el.style.display='none'; return; }
+  el.style.display='flex';
+  const g=goalText();
+  el.className='goal'+(g.c?' '+g.c:'');
+  el.textContent=g.t;
+}
+
+function addLog(txt,cls){
+  S.log.push({t:S.turn,txt,cls});
+  if(S.log.length>120) S.log.shift();
+  const box=document.getElementById('logList');
+  const d=document.createElement('div');
+  d.className='lg '+(cls||'');
+  d.innerHTML='<span class="tm mono">'+String(S.turn).padStart(3,'0')+'</span>'+txt;
+  box.appendChild(d);
+  while(box.childNodes.length>120) box.removeChild(box.firstChild);
+  box.scrollTop=box.scrollHeight;
+}
+
+let toastLast='';
+function toast(txt,cls){
+  const box=document.getElementById('toast');
+  const d=document.createElement('div');
+  d.className='tt '+(cls||'');
+  d.textContent=txt;
+  box.appendChild(d);
+  setTimeout(()=>{ if(d.parentNode) d.parentNode.removeChild(d); },2800);
+  while(box.children.length>3) box.removeChild(box.firstChild);
+}
+
+/* ================= 结束 ================= */
+function migrateCapital(){
+  const rest=ownedStars();
+  if(!rest.length) return false;
+  const cap=rest.slice().sort((a,b)=>(b.pop||0)-(a.pop||0))[0];
+  const old=S.stars[S.homeId];
+  S.homeId=cap.id;
+  cap.defense=Math.max(cap.defense,70); cap.pop=Math.max(cap.pop,80);
+  S.matter=Math.round(S.matter*0.7); S.energy=Math.round(S.energy*0.7);
+  S.restTurns=2;                        // 紧急修复：迁都后两回合修得更快
+  expUp(12);
+  ownedStars().forEach(t=>{ t.defense=Math.max(6,t.defense-14); });
+  S.capitalHits=(S.capitalHits||0)+1;
+  addLog('首都 '+old.name+' 陷落。议团在 '+cap.name+' 的地堡里重新亮起灯——文明没有死，只是换了一组坐标。','warn');
+  toast('首都陷落 · 已迁都 '+cap.name,'warn');
+  return true;
+}
+
+/* 结束判定：
+   失败 = 你名下一个星系都不剩（文明整体灭绝），而不是丢一颗母星就输；
+   母星/首都陷落但还有殖民地 -> 自动迁都，代价是资源与掩体大出血；
+   胜利 = 银河里再没有任何别的文明，或控制七成星系。 */
+function checkEnd(){
+  if(S.phase!=='play') return;
+  const mine=ownedStars();
+  if(mine.length===0){ gameOver(false,'最后一个据点熄灭'); return; }
+  const home=S.stars[S.homeId];
+  if(home.owner!=='me'||home.state!=='alive'){
+    if(!migrateCapital()){ gameOver(false,'已无处可退'); return; }
+    computeDist();
+  }
+  const others=S.stars.filter(s=>s.civ&&s.owner!=='me'&&s.state==='alive');
+  if(others.length===0){ gameOver(true,'银河静默'); return; }
+  if(mine.length>=Math.round(S.stars.length*0.72)){ gameOver(true,'银河归于一'); }
+}
+
+function gameOver(win,reason){
+  S.phase='over';
+  document.getElementById('sheet').classList.remove('show');
+  const t=document.getElementById('overTtl');
+  t.textContent=win?'银河静默':'文明终结';
+  t.className='res'+(win?'':' bad');
+  const mine=ownedStars().length;
+  const flat=S.stars.filter(s=>s.state==='flattened').length;
+  const dead=S.stars.filter(s=>s.state==='molten'||s.state==='consumed').length;
+  const score=Math.max(0,Math.round(mine*2.6 + S.kills*6 + (win?60:0) - S.turn*0.5
+    - (S.capitalHits||0)*8 + (S.eventsFired||0)*1.2 + (S.questDone||0)*3));
+  let best=0, isNew=false;
+  try{ best=parseInt(localStorage.getItem('df_best')||'0',10)||0; isNew=score>best;
+    if(isNew){ try{localStorage.setItem('df_best',String(score));}catch(e2){} } }catch(e){}
+  const rank=score>=220?'S':score>=160?'A':score>=95?'B':'C';
+  document.getElementById('overLines').innerHTML=
+    (win
+      ? (reason==='银河归于一'
+          ? '超过七成的星系升起了你的旗帜。<br>剩下的那些星，已经不再重要。<br>你成了这片黑暗本身。'
+          : '没有别的文明了。<br>宇宙重新变得干净，也重新变得安全。<br>你成了这片黑暗里唯一的猎人。')
+      : reason+'。<br>最后一个据点熄灭，你的坐标从银河地图上被抹去，<br>像从未存在过。')
+    + '<br><br>纪元 '+S.turn+' · 控制星系 '+mine+' · 抹除文明 '+S.kills
+    + '<br>二维化 '+flat+' · 熔毁或吞噬 '+dead
+    + (S.capitalHits?'<br>首都陷落 '+S.capitalHits+' 次，文明迁都 '+S.capitalHits+' 回':'')
+    + '<br><span class="rankTag">评级 <b>'+rank+'</b> · 得分 '+score+'</span>'
+    + '<span class="rankTag">星图种子 #'+S.seed+'</span>'
+    + '<span class="rankTag">评级线 C<95 · B≥95 · A≥160 · S≥220</span>'
+    + (isNew?'<br><span class="nrTag">新纪录 · 历史最佳 '+score+'</span>':'<br><span class="nrTag">历史最佳 '+best+'</span>')
+  // 文明档案：跨局记忆（只做图鉴与成就，不给永久数值）
+  const arch=loadArch();
+  arch.runs=(arch.runs||0)+1;
+  if(win) arch.wins=(arch.wins||0)+1;
+  if(score>(arch.best||0)) arch.best=score;
+  saveArch(arch);
+  if(win) achieve('winner');
+  if(win&&(S.maxExpo||0)<=40) achieve('silent_win');
+  const archEl=document.getElementById('overArch');
+  if(archEl){
+    archEl.innerHTML='文明档案 · 第 <b>'+arch.runs+'</b> 局 · 胜 <b>'+arch.wins+'</b> 局 · 最佳 <b>'+arch.best+'</b>'
+      +'<br>图鉴 <b>'+Object.keys(arch.discovered).length+'</b>/'+CATALOG.length
+      +' · 成就 <b>'+Object.keys(arch.ach).length+'</b>/'+Object.keys(ACHS).length
+      +(arch.best===score&&arch.runs>1?' · <b>本局刷新纪录</b>':'');
+  }
+  S.lastShare='我在《黑暗森林·银河征伐》里用「'+(S.civName||'人类文明')+'」在「'+diffCfg().n+'」难度打出 '+rank+' 级 · '+score+' 分：'
+    +'统治 '+mine+' 个星系、抹除 '+S.kills+' 个文明，'+(win?'让银河归于静默。':'在第 '+S.turn+' 纪元熄灭。');
+  document.getElementById('over').classList.add('show');
+  document.getElementById('intro').classList.add('hide');
+  addLog(win?'银河中再无第二个文明。你不再需要开枪了。':'你的信号熄灭了。','gold');
+}
+
+/* ================= 启动 ================= */
+/* ---- 开局：可选文明 / 随机文明 ---- */
+const PICKABLE=CATALOG.filter(e=>e[6]).map(e=>({name:e[0],ly:e[1],civ:e[4]}));
+let pickIdx=0;
+(function initPicker(){
+  const box=document.getElementById('picks');
+  box.innerHTML=PICKABLE.map((e,i)=>
+    '<button class="pick" data-i="'+i+'">'
+    +'<span class="n">'+e.civ+'</span>'
+    +'<span class="d">'+e.name+(e.ly<0.01?'·本星系':'·距地 '+e.ly.toFixed(2)+' ly')+'</span></button>').join('');
+  box.querySelectorAll('.pick').forEach(b=>{
+    b.addEventListener('click',()=>{ pickIdx=+b.dataset.i; paintPicker(); bindPickScroll(); });
+  });
+  paintPicker();
+})();
+let diffIdx=1;
+(function initDiffs(){
+  const box=document.getElementById('diffs');
+  box.innerHTML=DIFFS.map((d,i)=>
+    '<button class="dif" data-i="'+i+'"><span class="dn">'+d.n+'</span><span class="dd">'+d.tip+'</span></button>').join('');
+  box.querySelectorAll('.dif').forEach(b=>{
+    b.addEventListener('click',()=>{ diffIdx=+b.dataset.i; paintDiffs(); });
+  });
+  paintDiffs();
+})();
+function bindPickScroll(){
+  const w=document.getElementById('picksWrap'), p=document.getElementById('picks');
+  if(!w||!p||p._bound) return; p._bound=1;
+  const upd=()=>{ w.classList.toggle('end', p.scrollLeft+p.clientWidth>=p.scrollWidth-6); };
+  p.addEventListener('scroll',upd,{passive:true}); setTimeout(upd,60);
+}
+function paintDiffs(){
+  document.querySelectorAll('#diffs .dif').forEach(b=>{
+    b.classList.toggle('on', +b.dataset.i===diffIdx);
+  });
+}
+
+function paintPicker(){
+  document.querySelectorAll('#picks .pick').forEach(b=>{
+    b.classList.toggle('on', +b.dataset.i===pickIdx);
+  });
+  const cur=PICKABLE[pickIdx];
+  document.getElementById('btnStart').textContent='以 '+cur.civ+' 开始';
+  document.getElementById('seedCiv').textContent=cur.civ;
+  const tr=traitOf(cur.civ);
+  document.getElementById('seedTrait').textContent=tr.n+' · '+tr.d;
+  document.getElementById('seedHome').textContent=cur.name+(cur.ly<0.01?' · 即本星系':' · 距地球 '+cur.ly.toFixed(2)+' 光年');
+  const sn=document.getElementById('seedNo');
+  if(sn) sn.textContent='#'+S.seed;
+}
+
+document.getElementById('btnStart').addEventListener('click',()=>{
+  startGame();
+});
+document.getElementById('btnRandomCiv').addEventListener('click',()=>{
+  pickIdx=Math.floor(Math.random()*PICKABLE.length);
+  paintPicker();
+  startGame();
+  toast('随机文明：'+PICKABLE[pickIdx].civ);
+});
+function startGame(reuseSeed,echo){
+  const pk=PICKABLE[pickIdx]||PICKABLE[0];
+  S.pickName=pk.name; S.civName=pk.civ; S.diff=diffIdx;
+  if(echo&&S.diff<3) S.diff=Math.min(3,S.diff+1);
+  if(!reuseSeed) S.seed=(Date.now()%900000)+1;
+  S.echo=!!echo;
+  yawVel=0; userInteracted=true;
+  withSeed(S.seed,genGalaxy);
+  S.phase='play'; S.paused=false;
+  S.turn=0; S.timer=0;
+  const D=diffCfg();
+  S.matter=D.m; S.energy=D.e; S.exposure=0; S.level=1;
+  S.cd={}; S.log=[]; S.kills=0; S.gate=0; S.trait=traitOf(pk.civ); S.capitalHits=0; S.civName=pk.civ;
+  S.singer=0; S.singerArmed=false;
+  S.lossMsg=''; S.lossTurn=-99;
+  S.colCount=0; S.reconCount=0; S.fortCount=0; S.questDone=0; S.ruinCol=0;
+  S._fb=0; S.maxExpo=0; S.decoyCount=0; S.restTurns=0;
+  S.restTurns=0; qIdx=0; S.quest=null;
+  S.selected=null;
+  document.getElementById('logList').innerHTML='';
+  computeDist();
+  if(echo){
+    S.level=2; S.exposure=18; S.maxExpo=18;
+    const nb=(S.adj[S.homeId]||[]).map(i=>S.stars[i]).filter(t=>t.id!==S.homeId&&t.state==='alive');
+    const gift=nb.find(t=>!t.civ)||nb[0];
+    if(gift){ gift.owner='me'; gift.vassal=false; gift.civ=null; gift.known=true; gift.level=1; gift.pop=30; gift.defense=28; gift.hue=42; }
+    S.matter+=80; S.energy+=60;
+  }
+  newQuest(); threatScan();
+  cam.tzoom=fitZoom(); cam.tyaw=-0.55; cam.ttilt=0.62;
+  document.body.classList.add('playing');
+  document.getElementById('intro').classList.add('hide');
+  document.getElementById('over').classList.remove('show');
+  document.getElementById('sheet').classList.remove('show');
+
+  if(echo){
+    addLog('文明残响 · 你带着上一轮的记忆醒来：Ⅱ 级科技、一处前哨、一段不该记得的坐标。','gold');
+    toast('文明残响 · 难度 +1','gold');
+  }
+  addLog(`你在 ${S.stars[S.homeId].name} 苏醒。周围有 ${S.stars.filter(s=>s.civ).length} 个文明，都没有发出声音。`,'gold');
+  addLog('记住：暴露即死亡。每一次开火，都会让整个银河听见。','cool');
+  addLog('第一步 · 顶部「文明」条满时点一下升级到 Ⅱ 级，才能造武器。','');
+  addLog('第二步 · 选中邻星开火，把掩体打穿、文明打垮，它会变成金色虚线的「废墟」。','');
+  addLog('第三步 · 选中废墟点「殖民」，疆域与产能一起长起来。','');
+  addLog('想快进？右侧 ⏭ 可立刻结束本纪元；❙❙ 冻结时也能下令，不会丢指令。','');
+  addLog('星图种子 #'+S.seed+' · 同图重开会复现这张星图。','cool');
+  renderHUD();
+  window.setTimeout(()=>{
+    toast('轻点一颗星球，下达指令','gold');
+    selectStar(S.stars[S.homeId]);
+  },1100);
+  if(!S.trait||!S.trait.n) addLog('你的文明特性：'+((S.trait&&S.trait.n)||'无'),'');
+}
+
+document.getElementById('btnSame').addEventListener('click',()=>{
+  startGame(true,false);
+  toast('同一张星图 · 再来一次','gold');
+});
+document.getElementById('btnEcho').addEventListener('click',()=>{
+  startGame(false,true);
+  toast('文明残响 · 难度 +1 · Ⅱ 级科技','gold');
+});
+document.getElementById('btnDaily').addEventListener('click',()=>{
+  const d=new Date();
+  const key=d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate();
+  S.seed=key; S.daily=true;
+  pickIdx=key%PICKABLE.length;
+  diffIdx=1+(key%2);
+  paintPicker(); paintDiffs();
+  startGame(true,false);
+  toast('今日银河 · '+PICKABLE[pickIdx].civ+' · '+DIFFS[diffIdx].n,'gold');
+});
+document.getElementById('btnShare').addEventListener('click',()=>{
+  const txt=S.lastShare||'黑暗森林 · 银河征伐';
+  const done=()=>toast('战绩已复制，去发一条吧','gold');
+  try{
+    if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(txt).then(done).catch(()=>fallbackCopy(txt,done)); }
+    else fallbackCopy(txt,done);
+  }catch(e){ fallbackCopy(txt,done); }
+  function fallbackCopy(t,cb){
+    try{
+      const ta=document.createElement('textarea'); ta.value=t; ta.style.position='fixed'; ta.style.opacity='0';
+      document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta); cb();
+    }catch(e2){ toast('复制失败，可手动截图战绩','warn'); }
+  }
+});
+
+document.getElementById('btnAgain').addEventListener('click',()=>{
+  // 回到开局页，重新选择文明
+  document.getElementById('over').classList.remove('show');
+  document.getElementById('sheet').classList.remove('show');
+  document.body.classList.remove('playing');
+  S.phase='intro'; S.selected=null; S.timer=0; yawVel=0; userInteracted=false;
+  genGalaxy(); paintPicker();
+  document.getElementById('intro').classList.remove('hide');
+  document.getElementById('logList').innerHTML='';
+  requestAnimationFrame(()=>{ cam.tzoom=fitZoom(); });
+});
+
+document.getElementById('btnResearch').addEventListener('click',()=>{
+  if(S.phase!=='play') return;
+  doResearch();
+});
+document.getElementById('hLvBox').addEventListener('click',()=>{
+  if(S.phase!=='play') return;
+  doResearch();
+});
+document.getElementById('btnDeter').addEventListener('click',()=>{ deterBroadcast(); });
+document.getElementById('btnNext').addEventListener('click',()=>{
+  if(S.phase!=='play') return;
+  S.timer=0; nextTurn();
+});
+document.getElementById('btnPause').addEventListener('click',e=>{  if(S.phase!=='play') return;
+  S.paused=!S.paused;
+  e.currentTarget.classList.toggle('on',S.paused);
+  e.currentTarget.textContent=S.paused?'▶':'❙❙';
+  toast(S.paused?'时间已冻结':'时间继续流动');
+});
+function setLog(open){
+  const p=document.getElementById('logPanel');
+  const b=document.getElementById('btnLog');
+  p.classList.toggle('show',open);
+  if(b) b.classList.toggle('on',open);
+}
+function closeLog(){ setLog(false); }
+document.getElementById('btnLog').addEventListener('click',()=>{
+  setLog(!document.getElementById('logPanel').classList.contains('show'));
+});
+document.getElementById('logClose').addEventListener('click',e=>{
+  e.stopPropagation(); closeLog();
+});
+document.getElementById('btnHelp').addEventListener('click',()=>{
+  setRule(!document.getElementById('rulePanel').classList.contains('show'));
+});
+
+/* ================= 规则速查 · 一页看懂（数值全部来自运行时配置） ================= */
+const SET_KEY='df_set';
+const SAVE_KEY='df_save';
+let safeKey='', safeT=-1e9;
+let SET={cb:false,calm:false,big:false,safe:true};
+function loadSet(){
+  try{ const o=JSON.parse(localStorage.getItem(SET_KEY)||'{}'); Object.assign(SET,o); }catch(e){}
+  applySet();
+}
+function saveSet(){ try{ localStorage.setItem(SET_KEY,JSON.stringify(SET)); }catch(e){} }
+function applySet(){
+  document.body.classList.toggle('cb',!!SET.cb);
+  document.body.classList.toggle('big',!!SET.big);
+  document.body.classList.toggle('calm',!!SET.calm);
+}
+function toggleSet(k){
+  SET[k]=!SET[k]; saveSet(); applySet(); buildRule();
+  toast((k==='cb'?'色弱标记':k==='calm'?'减弱动效':k==='big'?'大字模式':'重武器二次确认')+(SET[k]?' 已开启':' 已关闭'),'cool');
+}
+const OPS_REQ={recon:1,colonize:1,fortify:1,decoy:1,flare:2,photon:2,sophon:2,stamp:2,truce:2,foil:3,black:3,curse:3,hole:4,vacc:4};
+function setRow(k,nm,d){
+  return '<div class="setrow"><div><b>'+nm+'</b> <span style="color:#7c8ba0">'+d+'</span></div>'
+    +'<div class="sw'+(SET[k]?' on':'')+'" data-set="'+k+'"><i></i></div></div>';
+}
+function buildRule(){
+  const body=document.getElementById('ruleBody');
+  if(!body) return;
+  const c=diffCfg(), L=expoLines(), EI=income(), di=(S.diff==null?1:S.diff);
+  const rows=DIFFS.map((d,i)=>'<tr'+(i===di?' class="cur"':'')+'><td>'+d.n+'</td><td>M'+d.m+'/E'+d.e+'</td><td>×'+d.inc.toFixed(2)+'</td><td>×'+d.atk.toFixed(2)+'</td><td>'+d.sAt+' / '+d.sClear+'</td><td>'+d.foilMax+'</td></tr>').join('');
+  const wrows=Object.keys(WEAPONS).map(k=>{
+    const w=WEAPONS[k], ex=EXPOS[k]||0;
+    const cm=((w.cost.m||0)>0?'M'+w.cost.m+' ':'')+((w.cost.e||0)>0?'E'+w.cost.e:'')||'—';
+    return '<tr><td>'+w.name+'</td><td class="num">'+ROMAN[OPS_REQ[k]-1]+'</td><td class="num">'+cm+'</td><td class="num">'+w.cd+'</td><td class="num">'+(ex>0?'+'+ex:ex<0?ex:'0')+'</td></tr>';
+  }).join('');
+  const gap=Math.max(0,L.hunt-Math.round(S.exposure));
+  body.innerHTML=
+   '<h3>一、回合时序</h3>'
+  +'<p>每 <b class="num">4.4 秒</b> 走完一个纪元。⏭ 立即推进；❙❙ 冻结时间。<b>冻结时仍可下令</b>：点下去立刻结算，不会丢指令。</p>'
+  +'<h3>二、难度（当前：'+c.n+'）</h3>'
+  +'<table><tr><th>难度</th><th>起始资源</th><th>产能</th><th>敌意</th><th>巡猎/解除线</th><th>二向箔上限</th></tr>'+rows+'</table>'
+  +'<p>“巡猎/解除线”：暴露 ≥ 巡猎线 → 歌者巡猎；压回解除线以下 → 取消。</p>'
+  +'<h3>三、暴露四级（随难度缩放）</h3>'
+  +'<table><tr><th>状态</th><th>阈值</th><th>含义</th></tr>'
+  +'<tr><td>静默</td><td class="num">&lt;'+L.echo+'</td><td>噪声里没人回头</td></tr>'
+  +'<tr><td>回声</td><td class="num">'+L.echo+'–'+(L.warn-1)+'</td><td>附近的猎手开始侧耳</td></tr>'
+  +'<tr><td>警告</td><td class="num">'+L.warn+'–'+(L.hunt-1)+'</td><td>歌者的清单正在翻页</td></tr>'
+  +'<tr><td>巡猎</td><td class="num">≥'+L.hunt+'</td><td>它已经在路上</td></tr></table>'
+  +'<p>你现在 <b class="num">'+Math.round(S.exposure)+'</b>，'+(S.singerArmed?'<b style="color:#ff6a52">已被巡猎，剩 '+S.singer+' 回合</b>':'距巡猎还差 <b class="num">'+gap+'</b>')+'。取消线 <b class="num">'+L.clear+'</b>。</p>'
+  +'<p>开火、放诱饵、威慑广播都会改变它；<b>诱饵 −20</b>，黑域 −8，自然衰减 −1/回合。</p>'
+  +'<h3>四、产能（每回合到手）</h3>'
+  +'<p>每个星系 <b class="num">M6+底数×2.4</b> / <b class="num">E5+底数×2.0</b>；底数：母星 3 · 殖民地 1 · 附庸 0.5（只交一半税）· 黑域 ×0.5。</p>'
+  +'<p>再乘 <b>难度产能 ×'+c.inc.toFixed(2)+'</b> 与 <b>等级加成 +14%/级</b>。你现在每回合约 <b class="num">M+'+EI.m+' / E+'+EI.e+'</b>（'+ownedStars().length+' 个星系）。</p>'
+  +'<p>科研升级：一次性投入 <b class="num">M150×1.62^(级−1)</b> / <b class="num">E120×1.58^(级−1)</b>，学者 −30%。</p>'
+  +'<h3>五、武器（成本 / 冷却 / 暴露基准）</h3>'
+  +'<table><tr><th>手段</th><th>门槛</th><th>成本</th><th>冷却</th><th>暴露</th></tr>'+wrows+'</table>'
+  +'<p>实际成本 = 基准 × 航程系数；实际暴露 = 基准 × 航程系数 × 难度暴露 × 自身特性，按钮上显示的就是最终值。</p>'
+  +'<h3>六、归顺成功率</h3>'
+  +'<p>成功率 = <b class="num">40% + 13%×等级差 − 3%×（仇恨−2） − 16%×暴露/100 − 航程/500 − 掩体薄 +10%</b>；钢印再 +8%，<b>区间 8%–94%</b>。面板按钮上直接显示当前成功率。</p>'
+  +'<h3>七、地盘形态归属</h3>'
+  +'<table><tr><th>形态</th><th>算控制</th><th>产资源</th><th>被夺回</th><th>算存续</th></tr>'
+  +'<tr><td>母星</td><td>是</td><td>底数 3</td><td>是</td><td>是</td></tr>'
+  +'<tr><td>殖民地</td><td>是</td><td>1</td><td>是</td><td>是</td></tr>'
+  +'<tr><td>附庸</td><td>是</td><td>0.5</td><td>会被策反</td><td>是</td></tr>'
+  +'<tr><td>黑域</td><td>是</td><td>×0.5</td><td>不可被锁定</td><td>是</td></tr>'
+  +'<tr><td>占领区/前哨（敌方）</td><td>否</td><td>归对方</td><td>是</td><td>是（算对方文明）</td></tr>'
+  +'<tr><td>废墟/熔毁/二维化</td><td>否</td><td>0</td><td>废墟可殖民</td><td>否</td></tr></table>'
+  +'<h3>八、胜负口径</h3>'
+  +'<p><b>失败</b>：你名下（母星+殖民地+附庸+黑域）一个不剩。丢首都只迁都，不算输。<br>'
+  +'<b>胜利</b>：控制率 ≥72%（含附庸与黑域），或银河里再没有别的活文明（含对方的占领区与前哨）。</p>'
+  +'<h3>九、评分</h3>'
+  +'<p>得分 = 星系×2.6 + 抹除×6 + 胜利60 − 回合×0.5 − 迁都×8 + 事件×1.2 + 阶段任务×3。评级 C&lt;95 · B≥95 · A≥160 · S≥220。</p>'
+  +'<h3>十、设置</h3>'
+  +setRow('cb','色弱标记','威胁环加 ! 与实线，不只靠颜色')
+  +setRow('calm','减弱动效','粒子减半、脉冲放缓，省电也省眼')
+  +setRow('big','大字模式','面板与日志字号放大')
+  +setRow('safe','重武器二次确认','二向箔/奇点/真空衰变需点两次');
+}
+function setRule(open){
+  const p=document.getElementById('rulePanel'), b=document.getElementById('btnHelp');
+  if(!p) return;
+  if(open) buildRule();
+  p.classList.toggle('show',open);
+  if(b) b.classList.toggle('on',open);
+  if(open) setLog(false);
+}
+document.getElementById('ruleClose') && document.getElementById('ruleClose').addEventListener('click',e=>{
+  e.stopPropagation(); setRule(false);
+});
+document.addEventListener('click',e=>{
+  const sw=e.target.closest?e.target.closest('[data-set]'):null;
+  if(sw){ toggleSet(sw.getAttribute('data-set')); }
+});
+
+/* ================= 单局存档：关掉页面也能接着打 ================= */
+function saveGame(){
+  if(S.phase!=='play') return;
+  try{
+    const o={...S, effects:[], parts:[], selected:null};
+    if(o.quest) o.quest={id:o.quest.id, n:o.quest.n, need:o.quest.need, base:o.quest.base, rw:S.quest.rw};
+    o.log=(S.log||[]).slice(-40);
+    localStorage.setItem(SAVE_KEY, JSON.stringify({v:1, t:Date.now(), S:o}));
+  }catch(e){}
+}
+function readSave(){
+  try{
+    const raw=localStorage.getItem(SAVE_KEY);
+    if(!raw) return null;
+    const o=JSON.parse(raw);
+    if(!o||!o.S||o.S.phase!=='play') return null;
+    if(Date.now()-(o.t||0)>172800000) return null;
+    return o.S;
+  }catch(e){ return null; }
+}
+function applySave(sv){
+  Object.assign(S,sv);
+  S.effects=[]; S.parts=[]; S.selected=null; S.phase='play'; S.paused=false; S.timer=0;
+  if(S.quest){ const q=QUESTS.find(x=>x.id===S.quest.id); S.quest.of=q?q.of:null; }
+  if(!S.quest||!S.quest.of) newQuest();
+  S.log=[];
+  document.getElementById('logList').innerHTML='';
+  computeDist();
+  cam.tzoom=fitZoom(); cam.tyaw=-0.55; cam.ttilt=0.62;
+  document.body.classList.add('playing');
+  document.getElementById('intro').classList.add('hide');
+  document.getElementById('over').classList.remove('show');
+  document.getElementById('sheet').classList.remove('show');
+  addLog('从本地存档恢复 · 纪元 '+S.turn+' · '+S.pickName+' · 种子 #'+S.seed,'gold');
+  threatScan(); renderHUD();
+  toast('已回到纪元 '+S.turn,'gold');
+}
+function wipeAll(){
+  try{
+    localStorage.removeItem(SAVE_KEY);
+    localStorage.removeItem('df_best');
+    localStorage.removeItem('df_arch');
+  }catch(e){}
+  toast('本地档案已清除 · 刷新后生效','cool');
+  const el=document.getElementById('overArch');
+  if(el) el.innerHTML='本地档案已清除（战绩、图鉴、成就、存档）';
+}
+
+/* ---- 科研快捷键已绑定在 #hLvBox 上 ---- */
+
+window.addEventListener('resize',()=>{resize(); try{renderHUD();}catch(e){} });
+window.addEventListener('orientationchange',()=>setTimeout(resize,120));
+
+document.getElementById('btnResume').addEventListener('click',()=>{
+  const sv=readSave();
+  if(sv) applySave(sv); else toast('没有可用的存档','warn');
+});
+const _wipe=document.getElementById('btnWipe');
+if(_wipe) _wipe.addEventListener('click',wipeAll);
+/* 点空白处收起规则面板 */
+document.addEventListener('click',e=>{
+  const rp=document.getElementById('rulePanel');
+  if(!rp||!rp.classList.contains('show')) return;
+  if(rp.contains(e.target)||(document.getElementById('btnHelp')||{}).contains&&document.getElementById('btnHelp').contains(e.target)) return;
+  setRule(false);
+},true);
+
+/* ---- 初始化 ---- */
+loadSet();
+resize();
+genGalaxy();
+renderHUD();
+requestAnimationFrame(loop);
+
+// 调试钩子（便于在控制台查看状态）
+window.DF={S,cam,select:selectStar,act:doAction,turn:nextTurn,proj,rule:buildRule,save:saveGame};
+(function resumeHint(){
+  const sv=readSave();
+  const b=document.getElementById('btnResume'), t=document.getElementById('resumeTurn');
+  if(sv&&b){ b.style.display=''; if(t) t.textContent=sv.turn; }
+})();
+
+})();
+</script>
+</body>
+</html>
