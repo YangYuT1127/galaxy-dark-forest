@@ -46,6 +46,8 @@ body.playing #hud,body.playing #tools,body.playing #sheet{opacity:1}
 .hi.lv.rdy .lvbar b{background:linear-gradient(90deg,#f2cd7b,#fff3d2)}
 @keyframes lvRdy{0%,100%{opacity:1}50%{opacity:.55}}
 .expo{display:flex;align-items:center;gap:8px;margin-top:6px}
+.tutlink{margin-top:16px;font-size:11px;letter-spacing:.12em;color:#8397ae;cursor:pointer;padding:7px 2px;transition:.2s;border-bottom:1px solid rgba(150,180,220,.14)}
+.tutlink:hover,.tutlink:active{color:#f2cd7b;border-bottom-color:rgba(242,205,123,.4)}
 .expo .k{font-size:9.5px;letter-spacing:.22em;color:#7c8ba0;flex:none}
 .expo .bar{flex:1;height:3px;border-radius:2px;background:rgba(140,170,210,.14);overflow:hidden}
 .expo .bar i{display:block;height:100%;width:0;border-radius:2px;background:linear-gradient(90deg,#6fc4d8,#f2cd7b 55%,#ff5b45);transition:width .5s ease}
@@ -166,26 +168,26 @@ body.playing .goal{display:flex}
 #ruleBody .sw.on i{left:20px;background:#7ee0b8}
 body.big #ruleBody,body.big #logPanel .lg,body.big #sSub,body.big #hGoal{font-size:15px}
 body.big #sStats .v{font-size:15px}
-#logPanel{
+#logPanel,#threatPanel{
   position:fixed;right:64px;top:calc(env(safe-area-inset-top) + 112px);bottom:0;width:min(322px,calc(100vw - 88px));z-index:20;
   padding:0 0 calc(env(safe-area-inset-bottom) + 12px);pointer-events:none;
 }
-#logPanel .inner{
+#logPanel .inner,#threatPanel .inner{
   pointer-events:auto;height:100%;display:flex;flex-direction:column;gap:0;border-radius:16px;overflow:hidden;
   background:linear-gradient(180deg,rgba(19,30,50,.86),rgba(6,10,20,.9));
   backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);
   border:1px solid rgba(172,212,255,.14);box-shadow:0 20px 60px rgba(0,0,0,.6);
   opacity:0;transform:translateY(8px) scale(.98);transition:.3s;visibility:hidden;
 }
-#logPanel.show .inner{opacity:1;transform:none;visibility:visible}
-#logPanel .ph{font-size:10px;letter-spacing:.3em;color:#7c8ba0;padding:13px 16px 9px;border-bottom:1px solid rgba(172,212,255,.1)}
-#logList{flex:1;overflow-y:auto;padding:8px 8px 14px;-webkit-overflow-scrolling:touch}
+#logPanel.show .inner,#threatPanel.show .inner{opacity:1;transform:none;visibility:visible}
+#logPanel .ph,#threatPanel .ph{font-size:10px;letter-spacing:.3em;color:#7c8ba0;padding:13px 16px 9px;border-bottom:1px solid rgba(172,212,255,.1)}
+#logList,#threatList{flex:1;overflow-y:auto;padding:8px 8px 14px;-webkit-overflow-scrolling:touch}
 .lg{padding:7px 9px;border-radius:9px;margin-bottom:4px;font-size:12.5px;line-height:1.55;color:#a9bdd6;border-left:2px solid transparent}
 .lg .tm{color:#5f708a;font-size:10px;margin-right:6px}
 .lg.warn{color:#ffb08a;border-left-color:rgba(255,110,80,.5);background:rgba(255,90,60,.05)}
 .lg.gold{color:#f2cd7b;border-left-color:rgba(242,205,123,.5);background:rgba(242,205,123,.05)}
 .lg.cool{color:#8fd8e6;border-left-color:rgba(110,205,225,.45)}
-#logPanel .ph{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#logPanel .ph,#threatPanel .ph{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .lg-x{flex:none;display:flex;align-items:center;gap:4px;height:26px;padding:0 10px;border-radius:99px;
   border:1px solid rgba(172,212,255,.2);background:rgba(255,255,255,.05);color:#aec3dc;
   font-family:inherit;font-size:11px;letter-spacing:.12em;line-height:1;cursor:pointer;transition:.18s}
@@ -276,6 +278,12 @@ body.playing .legend{display:none}
 
 /* ===== toast ===== */
 #toast{position:fixed;left:0;right:0;top:calc(env(safe-area-inset-top) + 124px);z-index:25;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none}
+#sol{position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;background:rgba(4,7,15,.9);backdrop-filter:blur(6px);cursor:pointer;animation:solin .8s ease both}
+#sol.show{display:flex}
+@keyframes solin{from{opacity:0}to{opacity:1}}
+#sol .sbox{max-width:min(560px,84vw);text-align:center;padding:0 8px}
+#sol p{font-family:"仿宋","FangSong",serif;font-size:clamp(15px,4.2vw,20px);line-height:2.1;color:#e9dfc8;letter-spacing:.14em;margin:0}
+#sol i{display:block;margin-top:26px;font-style:normal;font-size:10px;letter-spacing:.3em;color:#6f8098}
 #singBar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 76px);z-index:26;display:flex;align-items:center;gap:9px;padding:6px 7px 6px 13px;border-radius:999px;background:rgba(34,15,11,.86);border:1px solid rgba(255,106,82,.45);backdrop-filter:blur(12px);font-size:11.5px;color:#ffd3c6;letter-spacing:.04em;box-shadow:0 10px 34px rgba(0,0,0,.55);max-width:94vw}
 #singBar.hide{display:none}
 #singBar b{color:#ff8a72;font-weight:600}
@@ -421,6 +429,11 @@ body.playing .legend{display:none}
   <div id="logList"></div>
 </div></div>
 
+<div id="threatPanel"><div class="inner">
+  <div class="ph"><span>威胁名单 · 谁在算你的坐标</span><button class="lg-x" id="threatClose">✕ 关闭</button></div>
+  <div id="threatList"></div>
+</div></div>
+
 <div id="rulePanel"><div class="inner">
   <div class="ph"><span>规则速查 · 本局数值</span><button class="lg-x" id="ruleClose">✕ 关闭</button></div>
   <div id="ruleBody"></div>
@@ -441,6 +454,7 @@ body.playing .legend{display:none}
 <div id="tutRing"></div>
 
 <div id="toast"></div>
+<div id="sol"><div class="sbox"><p id="solTxt"></p><i>轻点继续</i></div></div>
 <div id="singBar" class="hide"><span>歌者已锁定 · 还剩 <b id="singN">7</b> 个纪元</span><button id="btnFake">假坐标信标</button></div>
 
 
@@ -514,6 +528,27 @@ let W=0,H=0,DPR=1,RS=1;   // RS = 自适应渲染分辨率（帧率低时自动�
 
 /* ================= 常量 ================= */
 const TURN_SEC=4.4;
+/* 哲学独白：三个节点，每台设备只看一次，看完自动继续 */
+const SOLI={
+  kill:'你听见了它的最后一声广播。\n那声音和你的很像。',
+  raid:'他们坐在同一张桌子前，\n桌上摊着你的坐标。',
+  singer:'歌声没有语义。\n但你知道它在数你的名字。'
+};
+let solUntil=0;
+function soliloquy(key){
+  const t=SOLI[key]; if(!t) return;
+  try{ if(TUTON) return; }catch(e){}                // 教学期间不打断
+  try{ if(localStorage.getItem('df_sol_'+key)) return; localStorage.setItem('df_sol_'+key,'1'); }catch(e){}
+  const el=document.getElementById('sol');
+  const p=document.getElementById('solTxt');
+  if(!el||!p) return;
+  p.innerHTML=t.split('\n').map(x=>x).join('<br>');
+  el.classList.add('show');
+  solUntil=performance.now()+9000;          // 9 秒后无论看没看都继续跑
+  const close=()=>{ el.classList.remove('show'); solUntil=0; };
+  el.onclick=close;
+  setTimeout(()=>{ if(el.classList.contains('show')) close(); },6200);
+}
 const ROMAN=['Ⅰ','Ⅱ','Ⅲ','Ⅳ','Ⅴ','Ⅵ','Ⅶ','Ⅷ','Ⅸ','Ⅹ','Ⅺ','Ⅻ'];
 const LV_NAME=['','萌芽','行星','恒星','星系','歌者'];
 /* 文明等级 = 科技等级：决定你能造什么武器，并直接提升全境产能与掩体上限 */
@@ -525,12 +560,12 @@ const LV_UNLOCK={
 };
 /* ================= 文明分支：每次升级三选一，把自己长成一种打法 ================= */
 const BRANCHES={
-  iron:{n:'铁壁', d:'全境掩体上限 +18%，每回合多修 3 点', c:'#7fd2ff'},
-  swarm:{n:'蜂群', d:'殖民成本 −25%，每块殖民地多产 1 底数', c:'#f2cd7b'},
-  echo:{n:'回声', d:'一切暴露增长 −18%', c:'#9fe6b0'},
-  dark:{n:'暗面', d:'诱饵效果 +40%', c:'#b79bff'},
-  hunter:{n:'猎手', d:'武器成本 −15%，但暴露每回合只衰减一半', c:'#ff9f86'},
-  lore:{n:'学者', d:'科研成本 −25%，阶段奖励 +20%', c:'#c8d8e8'}
+  iron:{n:'铁壁', d:'全境掩体上限 +18%，每回合多修 3 点', c:'#7fd2ff', q:'钢铁意志 · 自动修复再 +50%'},
+  swarm:{n:'蜂群', d:'殖民成本 −25%，每块殖民地多产 1 底数', c:'#f2cd7b', q:'蜂巢心智 · 殖民成本再 −20%'},
+  echo:{n:'回声', d:'一切暴露增长 −18%', c:'#9fe6b0', q:'绝对沉默 · 坐标增长 −35%'},
+  dark:{n:'暗面', d:'诱饵效果 +40%', c:'#b79bff', q:'永夜 · 黑域每回合多藏 4 点坐标'},
+  hunter:{n:'猎手', d:'武器成本 −15%，但暴露每回合只衰减一半', c:'#ff9f86', q:'猎场 · 武器成本再 −10%'},
+  lore:{n:'学者', d:'科研成本 −25%，阶段奖励 +20%', c:'#c8d8e8', q:'文明记忆 · 科研成本再 −10%'}
 };
 function bm(k){ return (S.branch||[]).filter(x=>x===k).length; }
 let bpList=[];
@@ -577,6 +612,8 @@ function fortCapOf(t){
 }
 function researchProgress(){
   if((S.level||1)>=5) return 100;
+  const tb2=document.getElementById('threatBtn');
+  if(tb2) tb2.onclick=e=>{ e.stopPropagation(); setThreat(true); };
   const rc=researchCost();
   return Math.round(clamp(Math.min(S.matter/rc.m,S.energy/rc.e),0,1)*100);
 }
@@ -999,13 +1036,15 @@ function nextTurn(){
   S.exposure=Math.max(0,S.exposure-(bm('hunter')?0.5:1));
   // 坐标衰减比噪声慢：被定位过一次，很久都还有人在算你的位置
   const darksNow=ownedStars().filter(t=>t.state==='dark').length;
-  S.coord=Math.max(0,(S.coord||0)-2-(darksNow?8:0));
+  S.coord=Math.max(0,(S.coord||0)-2-(darksNow?(8+(bm('dark')>=2?4:0)):0));   // 质变“永夜”：黑域藏坐标更快
 
   // 冷却
   for(const k in S.cd){ if(S.cd[k]>0) S.cd[k]--; }
 
   // 你的星系自动修复掩体；被攻击过的星系要缓一回合才修
-  let rep=8+((S.trait&&S.trait.k==='fort')?6:0)+3*bm('iron');
+  // 修复速率随文明等级成长：Ⅰ 级 8 → Ⅴ 级 24，铁血再叠
+  let rep=8+4*((S.level||1)-1)+((S.trait&&S.trait.k==='fort')?6:0)+3*bm('iron');
+  if(bm('iron')>=2) rep=Math.round(rep*1.5);        // 质变：钢铁意志
   if(S.restTurns>0){ rep+=6; S.restTurns--; }
   ownedStars().forEach(t=>{
     if((t.hitTurn||-99) >= S.turn-1) return;          // 上回合挨过打，这回合修不动
@@ -1057,6 +1096,7 @@ function nextTurn(){
   threatScan();
   intelTick();
   if(S.kills>0&&!S._fb){ S._fb=1; achieve('first_blood'); }
+  if(S.kills===1&&!S._solKill){ S._solKill=1; soliloquy('kill'); }
 
   renderHUD();
   if(S.selected) renderSheet();
@@ -1316,6 +1356,7 @@ function parlTick(){
         hits++;
       });
       if(hits){
+        if(!S._solRaid){ S._solRaid=1; soliloquy('raid'); }
         addLog('联合围剿：'+hits+' 支舰队按同一份坐标同时压上来，你的掩体在同一秒被削了 '+hits+' 次。','warn');
         toast('联合围剿 · '+hits+' 个方向同时挨打','warn');
       }
@@ -1476,6 +1517,7 @@ function singerTick(){
     addLog('歌者进入确认阶段。它已经把星图缩放到你所在的那一格子——最后一轮。'
       +'现在可以放一枚假坐标信标，把那首歌引到别人头上（需 Ⅲ 级 · M90 E50）。','warn');
     toast('确认阶段 · 只剩 '+S.singer+' 个纪元','warn');
+    if(!S._solSinger){ S._solSinger=1; soliloquy('singer'); }
   }
   S.singer--;
   if(S.exposure<cfg.sClear||(S.coord||0)<20){ singerStandDown(); return; }
@@ -1610,7 +1652,7 @@ function buildGlow(){
 }
 
 function drawGlow(){
-  if(glowCv){
+  if(glowCv&&!glowOff){
     ctx.save();
     ctx.translate(cx,cy);
     ctx.scale(cam.zoom,cam.zoom*cam.tilt);
@@ -2342,12 +2384,14 @@ function drawOneStar(s){
 }
 
 /* ================= 粒子 & 特效 ================= */
+const MAX_PARTS=520;
 function spawnParticles(x,y,z,n,color){
   if(SET&&SET.calm) n=Math.max(2,Math.round(n*0.35));
   for(let i=0;i<n;i++){
     const a=rnd(0,TAU), sp=rnd(0.4,3.4);
     S.parts.push({x,y,z,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,vz:rnd(-1,1)*sp*0.5,life:1,dec:rnd(0.5,1.2),color,size:rnd(0.7,2.1)});
   }
+  if(S.parts.length>MAX_PARTS) S.parts.splice(0,S.parts.length-MAX_PARTS);
 }
 function updateParts(dt){
   for(let i=S.parts.length-1;i>=0;i--){
@@ -2532,13 +2576,14 @@ function drawEffects(dt){
 }
 
 /* ================= 主循环 ================= */
-let fpsAcc=0,fpsN=0,fpsCool=0;
+let fpsAcc=0,fpsN=0,fpsCool=0,glowOff=false;
 function adaptRes(dt){
   fpsAcc+=dt; fpsN++;
   fpsCool-=dt;
   if(fpsAcc<1.2) return;
   const fps=fpsN/fpsAcc; fpsAcc=0; fpsN=0;
   if(fpsCool>0) return;
+  glowOff=fps<26;                                   // 掉帧时先丢最贵的全屏辉光
   if(fps<20&&RS>0.78){ RS=Math.max(0.78,RS*0.86); fpsCool=2.4; resize(); }
   else if(fps>52&&RS<1){ RS=Math.min(1,RS*1.10); fpsCool=3.0; resize(); }
 }
@@ -2571,6 +2616,7 @@ function loop(ts){
   if(S.phase==='play'&&!S.paused){
     const pausedByPick=document.getElementById('brPick').classList.contains('show');
     if(pausedByPick) S.timer=0;
+    else if(solUntil&&performance.now()<solUntil) S.timer=0;
     else{
       S.timer+=dt;
       if(S.timer>=TURN_SEC){ S.timer=0; nextTurn(); }
@@ -2732,7 +2778,7 @@ function expUp(x){
   if(x>0&&bm('echo')) x*=Math.max(0.4,1-0.18*bm('echo'));
   const d=x*diffCfg().exp;
   S.exposure=clamp(S.exposure+d,0,100);
-  if(d>0) S.coord=clamp((S.coord||0)+d*0.55,0,100);   // 会响的事同时给出一部分坐标
+  if(d>0) S.coord=clamp((S.coord||0)+d*0.55*(bm('echo')>=2?0.65:1),0,100);   // 会响的事同时给出一部分坐标；质变“绝对沉默”再压 35%
   if(S.exposure>(S.maxExpo||0)) S.maxExpo=S.exposure;
 }
 /* 只降噪声不降坐标（诱饵、静默、自然衰减都走这里） */
@@ -2906,6 +2952,10 @@ function renderSheet(){
 
   // 指令（按「你的星系 / 进攻 / 谋略」分组）
   const acts=[];
+  if(S.singerArmed&&S.singer>0){
+    acts.push('<div class="agrp">歌者已锁定 · 还剩 '+S.singer+' 个纪元</div>'
+      +mkAct('fake','假坐标信标 · 把歌声引向别人',{m:90,e:50},5,'gold',S.cd.fake>0||S.level<3||S.matter<90||S.energy<50,3));
+  }
   const alive=s.state==='alive';
   if(!s.known){
     acts.push(mkAct('recon',s.far?'远征探测 · '+s.far+' 跳':'深空探测',{e:s.far?Math.round(WEAPONS.recon.cost.e*2):WEAPONS.recon.cost.e},WEAPONS.recon.cd,'',!canPay({e:s.far?Math.round(WEAPONS.recon.cost.e*2):WEAPONS.recon.cost.e})));
@@ -2978,6 +3028,7 @@ function traitOf(civ){
 function colonizeCost(d,ly,st){
   let c=46+(d-1)*16+Math.round((ly||0)*0.7);
   if(bm('swarm')) c=Math.round(c*(1-0.25*bm('swarm')));
+  if(bm('swarm')>=2) c=Math.round(c*0.8);           // 质变：蜂巢心智
   if(S.trait&&S.trait.k==='expand') c=Math.round(c*0.75);
   if(S.gate>0) c=Math.round(c*0.6);
   if(st&&st.sophonMark>0) c=Math.round(c*0.65);   // 智子锁死之后，接管几乎不需要谈判
@@ -3018,6 +3069,7 @@ function strikeCost(key,s){
   if(!w||!w.cost) return {m:0,e:0};
   let mul=strikeMul(s);
   if(bm('hunter')) mul*=(1-0.15*bm('hunter'));
+  if(bm('hunter')>=2) mul*=0.9;                     // 质变：猎场
   // 组合技：坐标已被广播的目标，打起来更省 —— 情报本身就是武器
   if(s&&s.cursed>0) mul*=0.85;
   return {m:Math.round((w.cost.m||0)*mul), e:Math.round((w.cost.e||0)*mul)};
@@ -3393,7 +3445,7 @@ function deterBroadcast(){
   if(S.selected) renderSheet();
 }
 function researchCost(){
-  const k=((S.trait&&S.trait.k==='scholar')?0.7:1)*(1-0.25*bm('lore'));
+  const k=((S.trait&&S.trait.k==='scholar')?0.7:1)*(1-0.25*bm('lore'))*(bm('lore')>=2?0.9:1);
   return {m:Math.round(150*Math.pow(1.62,S.level-1)*k),e:Math.round(120*Math.pow(1.58,S.level-1)*k)};
 }
 let researchPending=0;
@@ -3463,7 +3515,7 @@ function renderHUD(){
   }
   const sb=document.getElementById('singBar');
   if(sb){
-    if(S.singerArmed&&S.singer>0&&S.phase==='play'){
+    if(S.singerArmed&&S.singer>0&&S.phase==='play'&&!document.getElementById('sheet').classList.contains('show')){
       sb.classList.remove('hide');
       document.getElementById('singN').textContent=S.singer;
       const fb=document.getElementById('btnFake');
@@ -3479,7 +3531,7 @@ function renderHUD(){
   const crd=Math.round(S.coord||0);
   if(ctl) ctl.innerHTML='控制 <b>'+Math.round(mine/tot*100)+'%</b> · 存续 <b>'+alive+'</b>'
     +(crd>=26?' · <b style="color:#ff9f86">坐标 '+crd+'</b>':'')
-    +(th?' · <b style="color:#ff9f86">威胁 '+th+'</b>':'')
+    +(th?' · <b id="threatBtn" style="color:#ff9f86;cursor:pointer">威胁 '+th+' ›</b>':'')
     +(S.parl?' · <b style="color:#ff6a52">◈ 议会 '+parlMembers().length+'</b>':'')
     +(S.heat?' · <b style="color:#e6b34d">烈度 '+S.heat+'</b>':'');
   const rc=researchCost();
@@ -3635,6 +3687,7 @@ function gameOver(win,reason){
   try{ best=parseInt(localStorage.getItem('df_best')||'0',10)||0; isNew=score>best;
     if(isNew){ try{localStorage.setItem('df_best',String(score));}catch(e2){} } }catch(e){}
   const rank=score>=220?'S':score>=160?'A':score>=95?'B':'C';
+  const TITLE=win?({'银河静默':'最后的猎人','银河归于一':'银河的引力','附庸网络':'桌边的王','文明飞升':'不占坐标者','黑暗森林熄灭':'熄灯的人'}[reason]||'猎人'):'熄灭的坐标';
   document.getElementById('overLines').innerHTML=
     (win
       ? (reason==='银河归于一'
@@ -3650,7 +3703,8 @@ function gameOver(win,reason){
     + '<br><br>纪元 '+S.turn+' · 控制星系 '+mine+' · 抹除文明 '+S.kills
     + '<br>二维化 '+flat+' · 熔毁或吞噬 '+dead
     + (S.capitalHits?'<br>首都陷落 '+S.capitalHits+' 次，文明迁都 '+S.capitalHits+' 回':'')
-    + '<br><span class="rankTag">评级 <b>'+rank+'</b> · 得分 '+score+'</span>'
+    + '<br><span class="rankTag">称号 <b>'+TITLE+'</b></span>'
+    + '<span class="rankTag">评级 <b>'+rank+'</b> · 得分 '+score+'</span>'
     + '<span class="rankTag">星图种子 #'+S.seed+'</span>'
     + '<span class="rankTag">评级线 C<95 · B≥95 · A≥160 · S≥220</span>'
     + (isNew?'<br><span class="nrTag">新纪录 · 历史最佳 '+score+'</span>':'<br><span class="nrTag">历史最佳 '+best+'</span>')
@@ -3669,7 +3723,7 @@ function gameOver(win,reason){
       +' · 成就 <b>'+Object.keys(arch.ach).length+'</b>/'+Object.keys(ACHS).length
       +(arch.best===score&&arch.runs>1?' · <b>本局刷新纪录</b>':'');
   }
-  S.lastShare='我在《黑暗森林·银河征伐》里用「'+(S.civName||'人类文明')+'」在「'+diffCfg().n+'」难度打出 '+rank+' 级 · '+score+' 分：'
+  S.lastShare='我在《黑暗森林·银河征伐》里用「'+(S.civName||'人类文明')+'」在「'+diffCfg().n+'」难度打出「'+TITLE+'」，'+rank+' 级 · '+score+' 分：'
     +'统治 '+mine+' 个星系、抹除 '+S.kills+' 个文明，'+(win?'让银河归于静默。':'在第 '+S.turn+' 纪元熄灭。');
   document.getElementById('over').classList.add('show');
   document.getElementById('intro').classList.add('hide');
@@ -3859,6 +3913,34 @@ function setLog(open){
   if(open){ setRule(false); closeSheet(); }   // 一次只开一个浮层，画面不叠
 }
 function closeLog(){ setLog(false); }
+/* 威胁名单：不告诉你“它很凶”，而是告诉你“它在哪、几跳、怎么应对” */
+function renderThreat(){
+  const box=document.getElementById('threatList');
+  if(!box) return;
+  const list=S.stars.filter(a=>a.civ&&a.owner!=='me'&&a.state==='alive'
+    &&(a.known||(S.threatIds&&S.threatIds[a.id])||(a.parl)));
+  list.sort((x,y)=>((y.parl?10:0)+(y.grudge||0))-((x.parl?10:0)+(x.grudge||0)));
+  box.innerHTML=list.slice(0,12).map(a=>{
+    const it=aiIntent(a)||{s:'◇',c:'rgba(140,170,200,.75)'};
+    const g=a.grudge||0, hp=hopOf(a), nm=it.s==='◈'?'议会成员':it.s==='✕'?'准备开火':it.s==='▲'?'技术压制':it.s==='·'?'在记你':'只是在看';
+    return '<div class="lg warn"><span class="tm">'+it.s+'</span><b style="font-weight:400;color:#e6effa">'+a.name+'</b>'
+      +' · '+ROMAN[(a.level||1)-1]+' 级 · 仇恨 '+g+' · '+hp+' 跳 · '+nm
+      +'<div style="margin-top:7px;display:flex;gap:6px"><button class="lg-x" data-go="'+a.id+'">选中它 · 准备应对</button></div></div>';
+  }).join('')||'<div class="lg">现在没人盯着你。趁安静，多殖民两颗星。</div>';
+  box.querySelectorAll('[data-go]').forEach(b=>b.onclick=e=>{
+    e.stopPropagation();
+    const st=S.stars[+b.dataset.go];
+    setThreat(false);
+    if(st){ selectStar(st); toast('已选中 '+st.name+' · 加固/诱饵/先发制人都在下面','cool'); }
+  });
+}
+function setThreat(open){
+  const p=document.getElementById('threatPanel');
+  if(!p) return;
+  p.classList.toggle('show',open);
+  if(open){ setRule(false); setLog(false); closeSheet(); renderThreat(); }
+}
+document.getElementById('threatClose').addEventListener('click',e=>{ e.stopPropagation(); setThreat(false); });
 document.getElementById('logClose').addEventListener('click',e=>{
   e.stopPropagation(); closeLog();
 });
@@ -3998,6 +4080,7 @@ function tutSkip(){ if(!TUTON) return; tutClose(); toast('已跳过教学 · 右
 /* ================= 规则速查 · 一页看懂（数值全部来自运行时配置） ================= */
 const SET_KEY='df_set';
 const SAVE_KEY='df_save';
+const SAVE_VER=2;
 let safeKey='', safeT=-1e9;
 let SET={cb:false,calm:false,big:false,safe:true};
 function loadSet(){
@@ -4084,7 +4167,8 @@ function buildRule(){
   +'<div class="setRow"><span>自动加固</span><button class="setBtn" id="btnAutoFort">'+(S.autoFort?'已开启':'已关闭')+'</button><span class="tip">每回合自动花 M24，给最薄的那颗星 +22 掩体</span></div>'
   +'<h3>十一、文明分支（每次升级三选一）</h3>'
   +'<table><tr><th>分支</th><th>效果</th><th>已选</th></tr>'
-  +Object.keys(BRANCHES).map(k=>'<tr><td style="color:'+BRANCHES[k].c+'">'+BRANCHES[k].n+'</td><td>'+BRANCHES[k].d+'</td><td class="num">'+bm(k)+'</td></tr>').join('')
+  +Object.keys(BRANCHES).map(k=>'<tr><td style="color:'+BRANCHES[k].c+'">'+BRANCHES[k].n+'</td><td>'+BRANCHES[k].d
+      +'<br><span style="color:'+(bm(k)>=2?'#7ee0b8':'#6d829c')+'">质变 '+BRANCHES[k].q+(bm(k)>=2?' · 已激活':'')+'</span></td><td class="num">'+bm(k)+'</td></tr>').join('')
   +'</table><p>升到 Ⅱ/Ⅲ/Ⅳ/Ⅴ 各给一次三选一，同一支可叠两层。教学期间的第一次升级由系统替你挑。</p>'
   +'<h3>十二、猎人议会</h3>'
   +'<p>成因：存活文明 ≥3，且满足「暴露 ≥ 警告线」或「抹除 ≥3」或「纪元 ≥26」。成员为仇恨最高的 3 个文明，互相停火、掩体 +20%、等级上限 +1、名字前带 ◈。</p>'
@@ -4137,7 +4221,7 @@ function saveGame(){
     const o={...S, effects:[], parts:[], selected:null};
     if(o.quest) o.quest={id:o.quest.id, n:o.quest.n, need:o.quest.need, base:o.quest.base, rw:S.quest.rw};
     o.log=(S.log||[]).slice(-40);
-    localStorage.setItem(SAVE_KEY, JSON.stringify({v:1, t:Date.now(), S:o}));
+    localStorage.setItem(SAVE_KEY, JSON.stringify({v:SAVE_VER, t:Date.now(), S:o}));
   }catch(e){}
 }
 function readSave(){
@@ -4146,6 +4230,7 @@ function readSave(){
     if(!raw) return null;
     const o=JSON.parse(raw);
     if(!o||!o.S||o.S.phase!=='play') return null;
+    if((o.v||1)!==SAVE_VER){ try{localStorage.removeItem(SAVE_KEY);}catch(e){} return null; }  // 结构变了，旧档不硬套
     if(Date.now()-(o.t||0)>172800000) return null;
     return o.S;
   }catch(e){ return null; }
