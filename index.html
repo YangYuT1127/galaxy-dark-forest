@@ -1056,6 +1056,7 @@ function nextTurn(){
     if(t.defense<capF) t.defense=Math.min(capF,t.defense+rep);
   });
   if(S.gate>0) S.gate--;
+  if(S.ascendCD>0) S.ascendCD--;
   // 自动加固：只照顾最薄的那颗星，省掉中后期反复点按钮
   if(S.autoFort){
     const thin=ownedStars().filter(t=>t.defense<fortCapOf(t)*0.55).sort((a,b)=>a.defense-b.defense)[0];
@@ -1111,11 +1112,13 @@ function nextTurn(){
 /* 附庸反叛：每 6 回合掷一次，难度越高越容易反 */
 function rebelTick(){
   if(S.turn<8||S.turn%6!==0) return;
-  const ch=0.06*diffCfg().grow;
   const vass=S.stars.filter(x=>x.owner==='me'&&x.vassal&&x.state==='alive');
   if(!vass.length) return;
+  // 附庸越多，效忠书越薄：想靠堆数量拿霸权，就得压得住
+  const ch=0.06*diffCfg().grow*(1+0.07*Math.max(0,vass.length-2));
   vass.forEach(v=>{
-    if(Math.random()<ch){
+    const p=ch*(v.defense>60?0.65:1);      // 把附庸的掩体加固到 60 以上，效忠书会厚一点
+    if(Math.random()<p){
       const back=rootCiv(v.name.replace(/前哨|占领区/g,'')||'本地文明');
       v.owner=null; v.vassal=false; v.civ=back; v.level=Math.max(1,v.level||1);
       v.defense=Math.max(24,v.defense); v.grudge=8; v.state='alive'; v.hue=198;
@@ -3434,8 +3437,8 @@ function deterBroadcast(){
     .sort(()=>Math.random()-0.5);
   let n=0;
   for(const a of weak){
-    if(n>=3) break;
-    if(Math.random()<0.42){
+    if(n>=2) break;                 // 一次广播最多低头两个，堆霸权得反复喊
+    if(Math.random()<0.34){
       a.owner='me'; a.vassal=true; a.civ=null; a.known=true; a.level=1; a.defense=18; a.hue=42;
       a.grudge=0;
       n++;
@@ -3465,6 +3468,7 @@ function doResearch(force){
   const need=researchCost();
   if(S.level>=5){
     if((S.ascend||0)>=3){ toast('飞升链已经闭合 · 你已经不在歌者的清单上了','gold'); return; }
+    if((S.ascendCD||0)>0){ toast('飞升需要沉淀 · 还需 '+S.ascendCD+' 个纪元','warn'); return; }
     const ac={m:400,e:400};
     if(S.matter<ac.m||S.energy<ac.e){ toast('飞升链需要 M 400 / E 400','warn'); return; }
     if(!force&&performance.now()-researchPending>2600){
@@ -3473,7 +3477,9 @@ function doResearch(force){
       return;
     }
     researchPending=0;
-    S.matter-=ac.m; S.energy-=ac.e; S.ascend=(S.ascend||0)+1; expUp(12);
+    S.matter-=ac.m; S.energy-=ac.e; S.ascend=(S.ascend||0)+1; S.ascendCD=4; expUp(12);
+    S.stars.forEach(a=>{ if(a.civ&&a.owner!=='me'&&a.state==='alive') a.grudge=(a.grudge||0)+8; });
+    addLog('折叠的余波扫过整片星域：所有活着的文明都在同一晚看见了你的星变暗了一个星等，仇恨 +8。','warn');
     addLog('飞升链 '+S.ascend+'/3 · 你把母星的质量压进一条没有厚度的弦。'
       +(S.ascend===1?'第一次折叠成功，行星的轨道开始对不上历表。'
         :S.ascend===2?'第二次折叠，你的恒星在别人的望远镜里暗了一个星等。'
@@ -3597,9 +3603,9 @@ function goalText(){
   const pct=Math.round(mine/tot*100);
   const vs=S.stars.filter(x=>x.owner==='me'&&x.vassal&&x.state==='alive').length;
   const alts=[];
-  if(vs) alts.push('附庸 '+vs+'/4 稳'+(S.vassalPeace||0)+'/6');
+  if(vs) alts.push('附庸 '+vs+'/6 稳'+(S.vassalPeace||0)+'/12');
   if(S.level>=5) alts.push('飞升 '+(S.ascend||0)+'/3');
-  if(!S.parl) alts.push('静默 '+(S.quiet||0)+'/6');
+  if(!S.parl) alts.push('静默 '+(S.quiet||0)+'/8');
   return {t:'目标 · 控制率 '+pct+'% → 72% 银河易主'
     +(alts.length?'（另一条路：'+alts.join(' · ')+'）':''),c:''};
 }
@@ -3684,9 +3690,9 @@ function checkEnd(){
   if(mine.length>=Math.round(S.stars.length*0.72)){ gameOver(true,'银河归于一'); return; }
   const L=expoLines();
   const vassals=S.stars.filter(x=>x.owner==='me'&&x.vassal&&x.state==='alive').length;
-  if(vassals>=4&&(S.vassalPeace||0)>=6&&(S.exposure||0)<L.warn){ gameOver(true,'附庸网络'); return; }
+  if(vassals>=6&&(S.vassalPeace||0)>=12&&!S.parl&&(S.exposure||0)<L.echo){ gameOver(true,'附庸网络'); return; }
   if((S.ascend||0)>=3){ gameOver(true,'文明飞升'); return; }
-  if(!S.parl&&(S.quiet||0)>=6&&mine.length>=Math.round(S.stars.length*0.30)&&(S.exposure||0)<L.echo){
+  if(!S.parl&&(S.quiet||0)>=8&&mine.length>=Math.round(S.stars.length*0.30)&&(S.exposure||0)<L.echo){
     gameOver(true,'黑暗森林熄灭');
   }
 }
@@ -3701,7 +3707,9 @@ function gameOver(win,reason){
   const mine=ownedStars().length;
   const flat=S.stars.filter(s=>s.state==='flattened').length;
   const dead=S.stars.filter(s=>s.state==='molten'||s.state==='consumed').length;
-  const score=Math.max(0,Math.round(mine*2.6 + S.kills*6 + (win?60:0) - S.turn*0.5
+  const WINBONUS={'银河归于一':60,'银河静默':70,'附庸网络':78,'文明飞升':82,'黑暗森林熄灭':85};
+  const bonus=win?(WINBONUS[reason]||60):0;
+  const score=Math.max(0,Math.round(mine*2.6 + S.kills*6 + bonus - S.turn*0.5
     - (S.capitalHits||0)*8 + (S.eventsFired||0)*1.2 + (S.questDone||0)*3));
   let best=0, isNew=false;
   try{ best=parseInt(localStorage.getItem('df_best')||'0',10)||0; isNew=score>best;
@@ -3713,7 +3721,7 @@ function gameOver(win,reason){
       ? (reason==='银河归于一'
           ? '超过七成的星系升起了你的旗帜。<br>剩下的那些星，已经不再重要。<br>你成了这片黑暗本身。'
         : reason==='附庸网络'
-          ? '四个以上的文明在同一张效忠书上签了字。<br>你没有占领他们，你成了他们的引力。<br>银河开始绕着你转。'
+          ? '六个文明在同一张效忠书上签了字，而且没有一个人撕它。<br>你没有占领他们，你成了他们的引力。<br>银河开始绕着你转。'
         : reason==='文明飞升'
           ? '你把自己折叠成一束没有质量的信息，穿过了所有的黑暗。<br>你不再拥有坐标。<br>当歌声追上来时，星图上已经没有你。'
         : reason==='黑暗森林熄灭'
@@ -4178,9 +4186,11 @@ function buildRule(){
   +'<table><tr><th>胜利</th><th>条件</th><th>你现在的进度</th></tr>'
   +'<tr><td>银河归于一</td><td>控制率 ≥72%（含附庸与黑域）</td><td class="num">'+Math.round(S.stars.filter(x=>x.owner==='me').length/S.stars.length*100)+'%</td></tr>'
   +'<tr><td>银河静默</td><td>银河里再没有别的活文明</td><td class="num">存续 '+S.stars.filter(x=>x.civ&&x.owner!=='me'&&x.state==='alive').length+'</td></tr>'
-  +'<tr><td>附庸霸权</td><td>≥4 个附庸，连续 6 回合无人叛离，噪声低于警告线</td><td class="num">附庸 '+S.stars.filter(x=>x.owner==='me'&&x.vassal&&x.state==='alive').length+'/4 · 稳 '+(S.vassalPeace||0)+'/6</td></tr>'
+  +'<tr><td>附庸霸权</td><td>≥6 个附庸 · 连续 12 回合无人叛离 · 无猎人议会 · 噪声低于回声线</td><td class="num">附庸 '+S.stars.filter(x=>x.owner==='me'&&x.vassal&&x.state==='alive').length+'/6 · 稳 '+(S.vassalPeace||0)+'/12</td></tr>'
   +'<tr><td>文明飞升</td><td>Ⅴ 级后点顶部「文明」走完飞升链 3/3（每段 M400 E400 · 噪声 +12）</td><td class="num">'+(S.ascend||0)+'/3</td></tr>'
-  +'<tr><td>黑暗森林熄灭</td><td>议会已解散 · 连续 6 回合没有丢星 · 控制 ≥30% · 噪声低于回声线</td><td class="num">静默 '+(S.quiet||0)+'/6</td></tr></table>'
+  +'<tr><td>黑暗森林熄灭</td><td>议会已解散 · 连续 8 回合没有丢星 · 控制 ≥30% · 噪声低于回声线</td><td class="num">静默 '+(S.quiet||0)+'/8</td></tr></table>'
+  +'<p>附庸每多一个，叛乱概率就高 7%（第 3 个起算）——堆到 6 个本身就是在赌你能压住。'
+  +'把附庸的掩体加固到 60 以上，叛乱概率再 ×0.65；一次威慑广播最多只让两个文明低头。</p>'
   +'<p>“附庸霸权”和“黑暗森林熄灭”是给不想铺星的人留的路：一个靠让星自己转过来，一个靠让银河安静下来。</p>'
   +'<h3>九、评分</h3>'
   +'<p>得分 = 星系×2.6 + 抹除×6 + 胜利60 − 回合×0.5 − 迁都×8 + 事件×1.2 + 阶段任务×3。评级 C&lt;95 · B≥95 · A≥160 · S≥220。</p>'
