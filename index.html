@@ -54,6 +54,9 @@ body.playing #hud,body.playing #tools,body.playing #sheet{opacity:1}
 .expo .v{font-size:11.5px;color:#c7d6ea;flex:none;min-width:26px;text-align:right}
 .expo .ex-tag{flex:none;font-style:normal;font-size:9px;letter-spacing:.12em;padding:1px 5px;border-radius:5px;
   border:1px solid rgba(126,224,184,.4);color:#7ee0b8;white-space:nowrap}
+#expTip{width:min(640px,calc(100vw - 24px));margin:7px auto 0;padding:9px 12px;border-radius:10px;background:rgba(8,14,26,.96);border:1px solid rgba(160,190,230,.22);font-size:11px;line-height:1.85;color:#dee9f6;letter-spacing:.03em;text-align:center;box-shadow:0 6px 18px rgba(0,0,0,.45)}
+#expTip.hide{display:none}
+#expTip b{color:#f2cd7b;font-weight:400}
 .ctlrow{display:flex;justify-content:center;margin-top:4px}
 .ctlrow .ctl{font-size:10px;letter-spacing:.07em;color:#8ea3bc;text-align:center;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .ctlrow .ctl b{color:#f2cd7b;font-weight:400}
@@ -415,6 +418,7 @@ body.playing .legend{display:none}
     <div class="tick"><i id="tickBar"></i></div>
     <div class="goal" id="hGoal"></div>
   </div>
+  <div id="expTip" class="hide"></div>
 </header>
 
 <div id="tools">
@@ -733,7 +737,7 @@ const S={
   seed:(Date.now()%900000)+1, echo:false, daily:false,
   branch:[], heat:0, parl:null, counters:{}, singerSeen:0, silence:0,
   style:{flare:0,decoy:0,dark:0,col:0},
-  coord:0, vassalPeace:0, quiet:0, ascend:0, autoRepair:true, autoFort:false, hintCoord:0
+  coord:0, vassalPeace:0, quiet:0, calmAI:0, ascend:0, autoRepair:true, autoFort:false, hintCoord:0
 };
 const DIFFS=[
   {n:'简单', tip:'资源宽裕 · 文明迟缓', m:300,e:240, inc:1.32, grow:0.55, atk:0.50, exp:0.62, sAt:90, sClear:56, col:3, cap:4, foilMax:2},
@@ -1261,13 +1265,13 @@ function aiTurn(){
   });
 
   // 行动（按难度决定多少文明动起来）
-  const chance=clamp(0.26*cfg.grow,0.10,0.8)*(S.quiet?0.35:1)*(1+0.06*(S.heat||0))
+  const chance=clamp(0.26*cfg.grow,0.10,0.8)*(S.calmAI?0.35:1)*(1+0.06*(S.heat||0))
     *(S.parl&&S.parl.cd===3?0.55:1);
   others.forEach(a=>{ if(a.state==='alive'&&Math.random()<chance) aiAct(a,{cfg}); });
 
   // 仇恨随时间淡忘
   others.forEach(a=>{ if(a.grudge>0) a.grudge*=0.90; });
-  if(S.quiet) S.quiet=0;
+  if(S.calmAI) S.calmAI=0;     // 只清“事件带来的安静”，不动“连续不丢星”的计数
 }
 
 /* ================= AI 会学着打你：同一招用多了，就不灵了 ================= */
@@ -1366,7 +1370,7 @@ function parlTick(){
 
 /* ================= 银河事件：每几回合掷一次，让每局都不一样 ================= */
 const EVENTS=[
-  {n:'超新星爆发', f(){
+  {n:'超新星爆发', w:()=>S.turn>40?0.35:0.9, f(){
     const c=S.stars.filter(x=>x.civ&&x.state==='alive'&&x.owner!=='me');
     if(!c.length) return;
     const t=pick(c);
@@ -1410,13 +1414,13 @@ const EVENTS=[
       }}]);
     }
   }},
-  {n:'太阳风暴', f(){
+  {n:'太阳风暴', w:0.7, f(){
     const mine=ownedStars(); if(!mine.length) return;
     mine.forEach(t=>{ t.defense=Math.max(8,t.defense-16); });
     addLog('一场横跨数个天文单位的日冕物质抛射扫过你的疆域，掩体被削掉一层。','warn');
     toast('太阳风暴 · 全境掩体 −16','warn');
   }},
-  {n:'技术跃迁', f(){
+  {n:'技术跃迁', w:1.2, f(){
     const gain=Math.round(60*Math.pow(1.4,S.level-1));
     S.matter+=gain; S.energy+=gain;
     addLog('一台被遗弃的计算机在冰层下苏醒，吐出几页你还没想到的公式。','cool');
@@ -1430,8 +1434,8 @@ const EVENTS=[
     addLog(t.name+' 的'+rootCiv(t.civ)+'爆发了内战，母星的广播里只剩下互相指控。','cool');
     toast(t.name+' 陷入内战','cool');
   }},
-  {n:'深空寂静', f(){
-    S.quiet=1;
+  {n:'深空寂静', w:1.3, f(){
+    S.calmAI=1;
     addLog('整片空域忽然安静下来——所有文明都同时收起了天线。这种安静比噪声更让人不安。','cool');
     toast('深空寂静 · 下个纪元几乎没有舰队出动','gold');
   }},
@@ -1451,8 +1455,17 @@ function chainTick(){
   });
   S.chain=keep;
 }
+/* 事件加权：破坏性事件随回合推进降权，否则后期越打越空 */
+function pickEvent(){
+  const ws=[]; let total=0;
+  EVENTS.forEach(e=>{ const w=(typeof e.w==='function')?e.w():(e.w==null?1:e.w); ws.push(w); total+=w; });
+  if(total<=0) return EVENTS[0];
+  let r=Math.random()*total;
+  for(let i=0;i<EVENTS.length;i++){ r-=ws[i]; if(r<=0) return EVENTS[i]; }
+  return EVENTS[EVENTS.length-1];
+}
 function galaxyEvent(){
-  const e=pick(EVENTS);
+  const e=pickEvent();
   try{ e.f(); }catch(err){}
   S.eventsFired=(S.eventsFired||0)+1;
 }
@@ -1561,7 +1574,6 @@ function flattenStar(s,silent){
   if(s.flatDepth===undefined) s.flatDepth=0;
   const wasOwner=s.owner;
   s.state='flattened'; s.owner=null; s.civ=null; s.defense=0; s.pop=0;
-  s.flatDepth=s.flatDepth||0;
   S.effects.push({kind:'foil',t:0,dur:1.8,st:s,scale:silent?0.55:1});
   if(silent){
     if(wasOwner==='me') addLog(`${s.name} 被二维的边界吞没，那里的时间不再流动。`,'warn');
@@ -3513,6 +3525,13 @@ function renderHUD(){
     tag.title=diffCfg().n+'难度：噪声线 '+EL.hunt+' · 解除线 '+EL.clear+' · 回声线 '+EL.echo
       +'｜坐标 '+Math.round(S.coord||0)+'（≥26 才会被锁定）';
   }
+  const et=document.getElementById('expTip');
+  if(et&&!et.classList.contains('hide')){
+    const cr=Math.round(S.coord||0);
+    et.innerHTML='回声 <b>'+EL.echo+'</b> · 警告 <b>'+EL.warn+'</b> · 巡猎 <b>'+EL.hunt+'</b> · 解除 <b>'+EL.clear+'</b>'
+      +'<br>噪声 <b>'+Math.round(S.exposure)+'</b> · 坐标 <b style="color:'+(cr>=26?'#ff9f86':'#7ee0b8')+'">'+cr+'</b> / 26'
+      +'<br>'+(S.singerArmed?'已被锁定 · 噪声压到解除线 或 坐标压到 20 以下':'还没被锁定');
+  }
   const sb=document.getElementById('singBar');
   if(sb){
     if(S.singerArmed&&S.singer>0&&S.phase==='play'&&!document.getElementById('sheet').classList.contains('show')){
@@ -3521,7 +3540,8 @@ function renderHUD(){
       const fb=document.getElementById('btnFake');
       const ok=S.level>=3&&S.matter>=90&&S.energy>=50&&!(S.cd.fake>0);
       fb.disabled=!ok;
-      fb.textContent='假坐标信标 · M90 E50'+(S.cd.fake>0?' · 还需 '+S.cd.fake+' 回合':'');
+      fb.textContent=(S.singer<=3?'假坐标信标 · M90 E50':'提前布置假坐标 · M90 E50')
+        +(S.cd.fake>0?' · 还需 '+S.cd.fake+' 回合':'');
     }else sb.classList.add('hide');
   }
   const mine=ownedStars().length, tot=S.stars.length;
@@ -3897,6 +3917,11 @@ document.getElementById('hLvBox').addEventListener('click',()=>{
 });
 document.getElementById('btnDeter').addEventListener('click',()=>{ deterBroadcast(); });
 document.getElementById('btnFake').addEventListener('click',e=>{ e.stopPropagation(); doAction('fake'); });
+document.querySelector('.expo').addEventListener('click',e=>{
+  e.stopPropagation();
+  const t=document.getElementById('expTip');
+  if(t){ t.classList.toggle('hide'); renderHUD(); }
+});
 document.getElementById('btnNext').addEventListener('click',()=>{
   if(S.phase!=='play') return;
   S.timer=0; nextTurn();
@@ -4303,6 +4328,19 @@ window.DF={S,cam,select:selectStar,act:doAction,turn:nextTurn,proj,rule:buildRul
   const sv=readSave();
   const b=document.getElementById('btnResume'), t=document.getElementById('resumeTurn');
   if(sv&&b){ b.style.display=''; if(t) t.textContent=sv.turn; }
+})();
+
+/* 启动自检：依赖被误删时在控制台指名，而不是等玩到中盘才崩 */
+(function selfCheck(){
+  try{
+    const need=[['startGame',typeof startGame],['nextTurn',typeof nextTurn],['aiTurn',typeof aiTurn],
+      ['renderHUD',typeof renderHUD],['renderSheet',typeof renderSheet],['computeDist',typeof computeDist],
+      ['checkEnd',typeof checkEnd],['saveGame',typeof saveGame],['spawnParticles',typeof spawnParticles],
+      ['expUp',typeof expUp],['researchCost',typeof researchCost],['questTick',typeof questTick],
+      ['threatScan',typeof threatScan],['intelTick',typeof intelTick],['soliloquy',typeof soliloquy]];
+    const miss=need.filter(x=>x[1]!=='function').map(x=>x[0]);
+    if(miss.length) console.warn('[DF] 依赖缺失:',miss.join(', '));
+  }catch(e){}
 })();
 
 })();
