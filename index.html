@@ -290,6 +290,8 @@ body.playing .legend{display:none}
 #singBar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 76px);z-index:26;display:flex;align-items:center;gap:9px;padding:6px 7px 6px 13px;border-radius:999px;background:rgba(34,15,11,.86);border:1px solid rgba(255,106,82,.45);backdrop-filter:blur(12px);font-size:11.5px;color:#ffd3c6;letter-spacing:.04em;box-shadow:0 10px 34px rgba(0,0,0,.55);max-width:94vw}
 #singBar.hide{display:none}
 #singBar b{color:#ff8a72;font-weight:600}
+.pick.adv{border-color:rgba(242,205,123,.42)}
+.pick .advTag{display:block;margin-top:3px;font-size:9px;letter-spacing:.16em;color:#f2cd7b;opacity:.85}
 .ruleMG{margin:2px 0 10px;padding:9px 11px;border-radius:10px;background:rgba(242,205,123,.08);border:1px solid rgba(242,205,123,.28);color:#e8dcc2;font-size:12px;line-height:1.6}
 #singBar .sub{color:#a6756a;font-size:10px;letter-spacing:.02em}
 #btnFake{padding:5px 11px;border-radius:999px;border:1px solid rgba(242,205,123,.5);background:rgba(242,205,123,.13);color:#f2cd7b;font-size:11px;letter-spacing:.05em;cursor:pointer;white-space:nowrap;font-family:inherit}
@@ -795,10 +797,10 @@ function withSeed(seed,fn){
 
 /* ---- 文明档案：跨局保留的元进度（只做图鉴/成就，不给永久数值） ---- */
 function loadArch(){
-  let a={runs:0,wins:0,best:0,discovered:{},ach:{}};
+  let a={runs:0,wins:0,best:0,discovered:{},ach:{},civs:[]};
   try{ const raw=JSON.parse(localStorage.getItem('df_arch')||'{}')||{};
     a=Object.assign(a,raw);
-    a.discovered=a.discovered||{}; a.ach=a.ach||{};
+    a.discovered=a.discovered||{}; a.ach=a.ach||{}; a.civs=a.civs||[];
   }catch(e){}
   return a;
 }
@@ -3806,6 +3808,15 @@ function gameOver(win,reason){
   if(win) arch.wins=(arch.wins||0)+1;
   if(score>(arch.best||0)) arch.best=score;
   saveArch(arch);
+  let newCivs=[];
+  if(win){
+    const pool=CATALOG.filter(e=>e[4]&&!e[6]&&(arch.civs||[]).indexOf(e[0])<0);
+    while(newCivs.length<2&&pool.length&&((arch.civs||[]).length+newCivs.length)<24){
+      newCivs.push(pool.splice(Math.floor(Math.random()*pool.length),1)[0][0]);
+    }
+    if(newCivs.length){ arch.civs=(arch.civs||[]).concat(newCivs); saveArch(arch);
+      try{ rebuildPicks(); }catch(e3){} }
+  }
   if(win) achieve('winner');
   if(win&&(S.maxExpo||0)<=40) achieve('silent_win');
   const archEl=document.getElementById('overArch');
@@ -3813,7 +3824,11 @@ function gameOver(win,reason){
     archEl.innerHTML='文明档案 · 第 <b>'+arch.runs+'</b> 局 · 胜 <b>'+arch.wins+'</b> 局 · 最佳 <b>'+arch.best+'</b>'
       +'<br>图鉴 <b>'+Object.keys(arch.discovered).length+'</b>/'+CATALOG.length
       +' · 成就 <b>'+Object.keys(arch.ach).length+'</b>/'+Object.keys(ACHS).length
-      +(arch.best===score&&arch.runs>1?' · <b>本局刷新纪录</b>':'');
+      +(arch.best===score&&arch.runs>1?' · <b>本局刷新纪录</b>':'')
+      +(newCivs.length
+        ? '<br><span style="color:#f2cd7b">解锁开局文明 · '+newCivs.map((n_,i2)=>CATALOG.find(e=>e[0]===n_)[4]+'（'+n_+'）').join(' · ')+'</span>'
+          +'<br><span class="sub2">下一局可以在开局界面直接选它们</span>'
+        : '');
   }
   S.lastShare='我在《黑暗森林·银河征伐》里用「'+(S.civName||'人类文明')+'」在「'+diffCfg().n+'」难度打出「'+TITLE+'」，'+rank+' 级 · '+score+' 分：'
     +'统治 '+mine+' 个星系、抹除 '+S.kills+' 个文明，'+(win?'让银河归于静默。':'在第 '+S.turn+' 纪元熄灭。');
@@ -3824,19 +3839,30 @@ function gameOver(win,reason){
 
 /* ================= 启动 ================= */
 /* ---- 开局：可选文明 / 随机文明 ---- */
-const PICKABLE=CATALOG.filter(e=>e[6]).map(e=>({name:e[0],ly:e[1],civ:e[4]}));
+function buildPickable(){
+  const a=loadArch();
+  const base=CATALOG.filter(e=>e[6]);
+  const extra=CATALOG.filter(e=>e[4]&&!e[6]&&(a.civs||[]).indexOf(e[0])>=0);
+  return base.concat(extra).map(e=>({name:e[0],ly:e[1],civ:e[4],bonus:!e[6]}));
+}
+let PICKABLE=buildPickable();
 let pickIdx=0;
-(function initPicker(){
+function rebuildPicks(){
+  PICKABLE=buildPickable();
   const box=document.getElementById('picks');
+  if(!box) return;
   box.innerHTML=PICKABLE.map((e,i)=>
-    '<button class="pick" data-i="'+i+'">'
+    '<button class="pick'+(e.bonus?' adv':'')+'" data-i="'+i+'">'
     +'<span class="n">'+e.civ+'</span>'
-    +'<span class="d">'+e.name+(e.ly<0.01?'·本星系':'·距地 '+e.ly.toFixed(2)+' ly')+'</span></button>').join('');
+    +'<span class="d">'+e.name+(e.ly<0.01?'·本星系':'·距地 '+e.ly.toFixed(2)+' ly')+'</span>'
+    +(e.bonus?'<span class="advTag">进阶</span>':'')+'</button>').join('');
   box.querySelectorAll('.pick').forEach(b=>{
     b.addEventListener('click',()=>{ pickIdx=+b.dataset.i; paintPicker(); bindPickScroll(); });
   });
+  if(pickIdx>=PICKABLE.length) pickIdx=0;
   paintPicker();
-})();
+}
+(function initPicker(){ rebuildPicks(); })();
 let diffIdx=1;
 (function initDiffs(){
   const box=document.getElementById('diffs');
